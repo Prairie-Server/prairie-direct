@@ -40,7 +40,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 repo=$(cd "$repo" && pwd)
 
-package=org.siloserver.example
+package=org.prairieserver.example
 port=8443
 token=example-token
 item=example-item
@@ -102,8 +102,8 @@ cp "$out/mock/ca.pem" "$out/example/app/src/main/res/raw/mock_ca.pem"
 (
 	cd "$out/example"
 	timeout -k 30 "${GRADLE_LIMIT_S:-900}" ./gradlew --console=plain --no-daemon :app:assembleDebug \
-		-PsilodirectRepo="file://$repo" \
-		-PsilodirectVersion="$version" \
+		-PprairiedirectRepo="file://$repo" \
+		-PprairiedirectVersion="$version" \
 		-PexampleBaseUrl="https://10.0.2.2:$port" \
 		-PexampleToken="$token" \
 		-PexampleItem="$item"

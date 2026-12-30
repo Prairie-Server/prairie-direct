@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "silo-direct-android"
+rootProject.name = "prairie-direct-android"
 
 include(":library")

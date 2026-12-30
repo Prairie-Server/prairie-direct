@@ -1,4 +1,4 @@
-package org.siloserver.example
+package org.prairieserver.example
 
 import android.content.Context
 import androidx.media3.common.MediaItem
@@ -10,13 +10,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import org.siloserver.direct.Action
-import org.siloserver.direct.ConnectionPath
-import org.siloserver.direct.Intent
-import org.siloserver.direct.MediaAuthorization
-import org.siloserver.direct.MediaTransport
-import org.siloserver.direct.PlanRoute
-import org.siloserver.direct.SiloDirectClient
+import org.prairieserver.direct.Action
+import org.prairieserver.direct.ConnectionPath
+import org.prairieserver.direct.Intent
+import org.prairieserver.direct.MediaAuthorization
+import org.prairieserver.direct.MediaTransport
+import org.prairieserver.direct.PlanRoute
+import org.prairieserver.direct.PrairieDirectClient
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -24,7 +24,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * The integration example: it walks contract v1 in order against a Silo server, and plays the result with Media3.
+ * The integration example: it walks contract v1 in order against a Prairie server, and plays the result with Media3.
  *
  * The numbered steps are the order the contract tells an app to follow. The app keeps its own sign-in, HTTP stack and
  * player; the bundle sees only the capability document, the enrollment answers and the playback plan.
@@ -54,7 +54,7 @@ class Integration(private val context: Context, private val config: ExampleConfi
     private suspend fun walk(onPlayer: (ExoPlayer) -> Unit) {
         // 1. Create one client per server and account. The storage key names both and holds no secret: the node key is
         //    stored under it, so the same name finds the same key on the next launch.
-        val client = SiloDirectClient.create(context, config.baseUrl, DEVICE_ID, "${config.baseUrl}|example-account")
+        val client = PrairieDirectClient.create(context, config.baseUrl, DEVICE_ID, "${config.baseUrl}|example-account")
         try {
             playOnce(client, onPlayer)
         } finally {
@@ -64,7 +64,7 @@ class Integration(private val context: Context, private val config: ExampleConfi
         }
     }
 
-    private suspend fun playOnce(client: SiloDirectClient, onPlayer: (ExoPlayer) -> Unit) {
+    private suspend fun playOnce(client: PrairieDirectClient, onPlayer: (ExoPlayer) -> Unit) {
         // 2. Fetch the capability document and give it to the client as it is. Tell the client the device's connection
         //    path (the app's own setting; automatic here).
         client.setCapability(get("/api/v2/capabilities/direct-connections"))
@@ -114,7 +114,7 @@ class Integration(private val context: Context, private val config: ExampleConfi
 
     // region Actions
 
-    private suspend fun actOnActions(client: SiloDirectClient) {
+    private suspend fun actOnActions(client: PrairieDirectClient) {
         repeat(20) {
             val action = client.status().actions.firstOrNull() ?: return
             when (action) {
@@ -143,13 +143,13 @@ class Integration(private val context: Context, private val config: ExampleConfi
     private val factsSeen = linkedSetOf<String>()
     private var advice = MediaTransport.REGULAR
 
-    private fun sample(client: SiloDirectClient) {
+    private fun sample(client: PrairieDirectClient) {
         val status = runCatching { client.status() }.getOrNull() ?: return
         factsSeen.addAll(status.facts.map { it.wire })
         advice = status.advice
     }
 
-    private suspend fun waitForDirectAdvice(client: SiloDirectClient, seconds: Int) {
+    private suspend fun waitForDirectAdvice(client: PrairieDirectClient, seconds: Int) {
         repeat(seconds * 5) {
             sample(client)
             if (advice == MediaTransport.DIRECT) return
@@ -184,7 +184,7 @@ class Integration(private val context: Context, private val config: ExampleConfi
             connection.connectTimeout = 10_000
             connection.readTimeout = 30_000
             connection.setRequestProperty("Authorization", "Bearer ${config.token}")
-            connection.setRequestProperty("X-Silo-Device-Id", DEVICE_ID)
+            connection.setRequestProperty("X-Prairie-Device-Id", DEVICE_ID)
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -211,7 +211,7 @@ class Integration(private val context: Context, private val config: ExampleConfi
     private suspend fun play(url: String, executor: PlanRoute.Executor, onPlayer: (ExoPlayer) -> Unit): ExoPlayer = withContext(Dispatchers.Main) {
         // A gateway plan's media carries the app's credentials from the gateway, so the player sends none. A regular plan's
         // DefaultHttpDataSource sends the app's own headers with every request of the media item.
-        val headers = if (executor == PlanRoute.Executor.GATEWAY) emptyMap() else mapOf("Authorization" to "Bearer ${config.token}", "X-Silo-Device-Id" to DEVICE_ID)
+        val headers = if (executor == PlanRoute.Executor.GATEWAY) emptyMap() else mapOf("Authorization" to "Bearer ${config.token}", "X-Prairie-Device-Id" to DEVICE_ID)
         val source = DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers))
         val exo = ExoPlayer.Builder(context).setMediaSourceFactory(source).build()
         exo.volume = 0f
@@ -223,7 +223,7 @@ class Integration(private val context: Context, private val config: ExampleConfi
         exo
     }
 
-    private suspend fun waitUntilPlaying(player: ExoPlayer, client: SiloDirectClient): Double {
+    private suspend fun waitUntilPlaying(player: ExoPlayer, client: PrairieDirectClient): Double {
         repeat(150) {
             sample(client)
             val (state, position, error) = withContext(Dispatchers.Main) { Triple(player.playbackState, player.currentPosition, player.playerError) }

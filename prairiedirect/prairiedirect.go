@@ -1,6 +1,6 @@
-// Package silodirect carries Silo Direct media for one server and account.
+// Package prairiedirect carries Prairie Direct media for one server and account.
 //
-// It is the Silo adapter over shunpike's generic device core: it reads Silo's
+// It is the Prairie adapter over shunpike's generic device core: it reads Prairie's
 // capability document, maps enrollment results and problem codes, projects V3
 // playback plans onto core routes, and encodes the core's status for the Kotlin and
 // Swift clients as the JSON of contract v1. Every call that can fail returns an
@@ -8,7 +8,7 @@
 // stale, closed, plan_not_runnable, invalid_argument, not_ready, cancelled and
 // internal), with no detail member when there is none; a detail holds no header
 // value, token or URL query.
-package silodirect
+package prairiedirect
 
 import (
 	"context"
@@ -25,14 +25,14 @@ import (
 
 	"github.com/darthShadow/shunpike/device"
 
-	"github.com/Silo-Server/silo-direct/internal/capability"
-	"github.com/Silo-Server/silo-direct/internal/mediaauth"
-	wireplan "github.com/Silo-Server/silo-direct/internal/plan"
-	"github.com/Silo-Server/silo-direct/internal/redact"
+	"github.com/prairie-server/prairie-direct/internal/capability"
+	"github.com/prairie-server/prairie-direct/internal/mediaauth"
+	wireplan "github.com/prairie-server/prairie-direct/internal/plan"
+	"github.com/prairie-server/prairie-direct/internal/redact"
 )
 
 // ticketHeader carries the enrollment ticket on every coordination request.
-const ticketHeader = "Silo-Signaling-Ticket"
+const ticketHeader = "Prairie-Signaling-Ticket"
 
 // probePath is the one route a probe opens.
 const probePath = "/api/v2/playback/bandwidth-probe"
@@ -88,7 +88,7 @@ type Client struct {
 	closed atomic.Bool
 	// calls tracks the calls an app can cancel.
 	calls *calls
-	// deviceID is the value of the X-Silo-Device-Id header on every media and probe request.
+	// deviceID is the value of the X-Prairie-Device-Id header on every media and probe request.
 	deviceID string
 
 	// mu is the session lock: it guards every field below and is held across a plan's
@@ -152,7 +152,7 @@ func parseBase(raw string) (*url.URL, error) {
 // Config holds what New needs.
 type Config struct {
 	BaseURL  string // the saved base URL; https only (rule 8)
-	DeviceID string // the app's X-Silo-Device-Id value, which the gateway sends on Direct media and probe requests
+	DeviceID string // the app's X-Prairie-Device-Id value, which the gateway sends on Direct media and probe requests
 	NodeKey  []byte // 32-byte node private key from the shim's store; empty makes a new one
 	// Debug writes the engine's debug log (path discovery, endpoints, denied sends, rebinds), each line tagged with the device ID,
 	// to standard error, which gomobile sends to logcat on Android. It is for diagnosing a device and holds addresses and node

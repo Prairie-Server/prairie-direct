@@ -5,13 +5,13 @@
 # Usage: scripts/check-apple-consumer.sh OUT_DIR [URL VERSION]
 #   OUT_DIR  receives neighbor/ (the second XCFramework), consumer/ (the package) and derived/ (xcodebuild's derived data)
 #   URL      depend on the package the way an app does, by the URL of its git repository and exactly VERSION, instead of
-#            on apple/ by path: https://github.com/Silo-Server/silo-direct for a published release, or the file:// URL of
+#            on apple/ by path: https://github.com/prairie-server/prairie-direct for a published release, or the file:// URL of
 #            the stand-in that scripts/check-swift-release.sh tags before one is published
 #
-# Needs macOS with Xcode, and without URL apple/SiloDirectC.xcframework (scripts/build-xcframework.sh).
+# Needs macOS with Xcode, and without URL apple/PrairieDirectC.xcframework (scripts/build-xcframework.sh).
 #
 # Xcode copies the headers of every static-library XCFramework a target links into one include/ folder. The second
-# XCFramework here puts its module.modulemap at the root of its Headers, as LibDovi's does, so if SiloDirectC put its own
+# XCFramework here puts its module.modulemap at the root of its Headers, as LibDovi's does, so if PrairieDirectC put its own
 # there too the two would collide ("Multiple commands produce .../include/module.modulemap"). The example app links no
 # second XCFramework, so only this check sees that.
 set -euo pipefail
@@ -31,8 +31,8 @@ if [[ -n $url ]]; then
 	identity=${identity%.git}
 	echo "-- the package from $url, version $version"
 else
-	[[ -d $root/apple/SiloDirectC.xcframework ]] || {
-		echo "FAIL check-apple-consumer: apple/SiloDirectC.xcframework does not exist: run scripts/build-xcframework.sh" >&2
+	[[ -d $root/apple/PrairieDirectC.xcframework ]] || {
+		echo "FAIL check-apple-consumer: apple/PrairieDirectC.xcframework does not exist: run scripts/build-xcframework.sh" >&2
 		exit 1
 	}
 	dependency=".package(path: \"$root/apple\")"
@@ -59,7 +59,7 @@ xcrun libtool -static -o "$neighbor/libneighbor.a" "$neighbor/neighbor.o"
 xcodebuild -create-xcframework -library "$neighbor/libneighbor.a" -headers "$neighbor/headers" \
 	-output "$neighbor/Neighbor.xcframework" >/dev/null
 
-echo "-- the consumer: one executable that links SiloDirect and Neighbor"
+echo "-- the consumer: one executable that links PrairieDirect and Neighbor"
 consumer=$out/consumer
 rm -rf "$consumer"
 mkdir -p "$consumer/Sources/Consumer"
@@ -74,18 +74,18 @@ let package = Package(
     dependencies: [$dependency],
     targets: [
         .binaryTarget(name: "Neighbor", path: "Neighbor.xcframework"),
-        .executableTarget(name: "Consumer", dependencies: [.product(name: "SiloDirect", package: "$identity"), "Neighbor"]),
+        .executableTarget(name: "Consumer", dependencies: [.product(name: "PrairieDirect", package: "$identity"), "Neighbor"]),
     ],
     swiftLanguageModes: [.v5]
 )
 EOF
-# Naming SiloDirectClient makes the executable link the SiloDirect target and, through it, the Go archive; neighbor_answer
+# Naming PrairieDirectClient makes the executable link the PrairieDirect target and, through it, the Go archive; neighbor_answer
 # makes it link Neighbor's.
 cat >"$consumer/Sources/Consumer/main.swift" <<'EOF'
 import Neighbor
-import SiloDirect
+import PrairieDirect
 
-print(neighbor_answer(), String(describing: SiloDirectClient.self))
+print(neighbor_answer(), String(describing: PrairieDirectClient.self))
 EOF
 
 cd "$consumer"
@@ -98,11 +98,11 @@ products=$out/derived/Build/Products/Debug-iphonesimulator
 	exit 1
 }
 # The check means something only while Xcode copies both XCFrameworks' headers into the shared include/ folder: Neighbor's
-# map at its root, SiloDirectC's one level down.
+# map at its root, PrairieDirectC's one level down.
 if ! grep -q 'module Neighbor' "$products/include/module.modulemap" 2>/dev/null ||
-	! grep -q 'module SiloDirectC' "$products/include/SiloDirectC/module.modulemap" 2>/dev/null; then
-	echo "FAIL check-apple-consumer: $products/include does not hold Neighbor's map at its root and SiloDirectC's in SiloDirectC/," \
+	! grep -q 'module PrairieDirectC' "$products/include/PrairieDirectC/module.modulemap" 2>/dev/null; then
+	echo "FAIL check-apple-consumer: $products/include does not hold Neighbor's map at its root and PrairieDirectC's in PrairieDirectC/," \
 		"so this build did not test the collision" >&2
 	exit 1
 fi
-echo "ok check-apple-consumer: SiloDirect links beside a second static XCFramework (iOS simulator)"
+echo "ok check-apple-consumer: PrairieDirect links beside a second static XCFramework (iOS simulator)"

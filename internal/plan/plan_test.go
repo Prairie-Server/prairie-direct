@@ -401,14 +401,14 @@ func TestMediaOffTheBaseOriginOrOffTheMediaRoutesRejectsThePlan(t *testing.T) {
 }
 
 func TestBasePathIsStrippedOnce(t *testing.T) {
-	base := mustURL(t, "https://example.com/silo")
+	base := mustURL(t, "https://example.com/prairie")
 	cases := []struct {
 		name, streamURL string
 		ok              bool
 	}{
 		{"a relative URL is already at the API root", "/api/v2/stream/" + session, true},
-		{"an absolute URL under the base path", "https://example.com/silo/api/v2/stream/" + session, true},
-		{"the base path twice", "https://example.com/silo/silo/api/v2/stream/" + session, false},
+		{"an absolute URL under the base path", "https://example.com/prairie/api/v2/stream/" + session, true},
+		{"the base path twice", "https://example.com/prairie/prairie/api/v2/stream/" + session, false},
 		{"an absolute URL outside the base path", "https://example.com/api/v2/stream/" + session, false},
 	}
 	for _, c := range cases {
@@ -501,7 +501,7 @@ func inventory(p map[string]any) []any { return p["subtitle"].(map[string]any)["
 
 func TestStreamHeadersGoOnTheStreamResourcesOnly(t *testing.T) {
 	fc := &fakeCore{}
-	route := http.Header{"Authorization": {"Bearer tok"}, "X-Silo-Device-Id": {"dev"}}
+	route := http.Header{"Authorization": {"Bearer tok"}, "X-Prairie-Device-Id": {"dev"}}
 	got, err := Open(context.Background(), fc, mustURL(t, "https://example.com"), planOf(t, "decision_response.json", func(p map[string]any) {
 		p["stream"].(map[string]any)["headers"] = map[string]any{"x-plan": "PLANHDRVALUE", "Authorization": "Bearer plan"}
 	}), Headers{Route: route})

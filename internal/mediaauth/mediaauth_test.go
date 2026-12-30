@@ -46,7 +46,7 @@ func TestName(t *testing.T) {
 			t.Errorf("Name(%q) = %v, want nil", n, err)
 		}
 	}
-	for _, n := range []string{"", "X Token", "X:Token", "X-Tok\x00en", "Host", "host", "Content-Length", "Cookie", "x-silo-device-id", "Connection", "Transfer-Encoding", "te", "Upgrade", "Proxy-Authorization", "café"} {
+	for _, n := range []string{"", "X Token", "X:Token", "X-Tok\x00en", "Host", "host", "Content-Length", "Cookie", "x-prairie-device-id", "Connection", "Transfer-Encoding", "te", "Upgrade", "Proxy-Authorization", "café"} {
 		if err := Name(n); err == nil {
 			t.Errorf("Name(%q) = nil, want a refusal", n)
 		}
@@ -77,7 +77,7 @@ func TestStreamHeaders(t *testing.T) {
 }
 
 func TestRouteCarriesTheBearerAndTheDeviceID(t *testing.T) {
-	want := http.Header{"Authorization": {"Bearer tok"}, "X-Silo-Device-Id": {"dev-1"}}
+	want := http.Header{"Authorization": {"Bearer tok"}, "X-Prairie-Device-Id": {"dev-1"}}
 	if got := Route("tok", "dev-1"); !reflect.DeepEqual(got, want) {
 		t.Errorf("Route = %v, want %v", got, want)
 	}

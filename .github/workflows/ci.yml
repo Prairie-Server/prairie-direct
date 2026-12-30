@@ -54,7 +54,7 @@ jobs:
       - name: The package beside a second static XCFramework
         run: scripts/check-apple-consumer.sh "$RUNNER_TEMP/consumer"
       - name: The Swift package as a release tag carries it, resolved by URL and version
-        run: scripts/check-swift-release.sh "$RUNNER_TEMP/swift-release" "$VERSION" "$RUNNER_TEMP/xcframework/SiloDirectC.xcframework.zip"
+        run: scripts/check-swift-release.sh "$RUNNER_TEMP/swift-release" "$VERSION" "$RUNNER_TEMP/xcframework/PrairieDirectC.xcframework.zip"
       - name: Key store and client checks on the iOS simulator
         run: scripts/run-apple-checks.sh "$RUNNER_TEMP/checks"
       - name: Example app, every slice
@@ -71,11 +71,11 @@ jobs:
           second=$RUNNER_TEMP/xcframework-again
           git worktree add --detach "$RUNNER_TEMP/second-checkout" HEAD
           GOCACHE=$RUNNER_TEMP/gocache-again "$RUNNER_TEMP/second-checkout/scripts/build-xcframework.sh" "$second"
-          if ! cmp "$first/SiloDirectC.xcframework.zip" "$second/SiloDirectC.xcframework.zip"; then
+          if ! cmp "$first/PrairieDirectC.xcframework.zip" "$second/PrairieDirectC.xcframework.zip"; then
             echo "FAIL two builds of this commit made different zips: checksum $(cat "$first/checksum.txt"), then $(cat "$second/checksum.txt")" >&2
             exit 1
           fi
-          paths=$(strings -a "$first"/SiloDirectC.xcframework/*/libsilodirect.a |
+          paths=$(strings -a "$first"/PrairieDirectC.xcframework/*/libprairiedirect.a |
             grep -oE '(^|[^[:alnum:]._/-])(/Users|/Volumes|/private|/var/folders|/tmp|/opt|/home|/Applications)/[^[:space:]]*' |
             sed 's|^[^/]*||' | grep -vE '^(/Applications/Xcode\.app/Contents/Developer/|/tmp/go-build)' | sort -u || true)
           if [[ -n $paths ]]; then
@@ -98,7 +98,7 @@ jobs:
         with:
           name: apple
           path: |
-            ${{ runner.temp }}/xcframework/SiloDirectC.xcframework.zip
+            ${{ runner.temp }}/xcframework/PrairieDirectC.xcframework.zip
             ${{ runner.temp }}/xcframework/checksum.txt
             ${{ runner.temp }}/xcframework/toolchain.txt
           if-no-files-found: error
@@ -161,7 +161,7 @@ jobs:
       - name: Third-party notices equal the module graph
         run: scripts/third-party-notices.sh --check THIRD_PARTY_NOTICES.txt
 
-  # Reports known vulnerabilities in the Go code silo-direct ships: govulncheck's source analysis of ./silodirect, its
+  # Reports known vulnerabilities in the Go code prairie-direct ships: govulncheck's source analysis of ./prairiedirect, its
   # dependencies' code included, as it builds for Android and iOS on arm64 with cgo off. It does not scan the release binaries,
   # and the development tools (cmd/conformance, examples/mockserver) are left out. A job of its own, so a newly published
   # advisory shows as this check going red, apart from the checks of the change itself.
@@ -180,8 +180,8 @@ jobs:
       - name: govulncheck on the shipped targets
         run: |
           GOBIN=$RUNNER_TEMP/bin go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-          GOOS=android GOARCH=arm64 CGO_ENABLED=0 "$RUNNER_TEMP/bin/govulncheck" ./silodirect
-          GOOS=ios GOARCH=arm64 CGO_ENABLED=0 "$RUNNER_TEMP/bin/govulncheck" ./silodirect
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 "$RUNNER_TEMP/bin/govulncheck" ./prairiedirect
+          GOOS=ios GOARCH=arm64 CGO_ENABLED=0 "$RUNNER_TEMP/bin/govulncheck" ./prairiedirect
 
   # Builds the AAR in the publication format and checks that each ABI's native library in it is 16 KB aligned. Then, on an
   # emulator of one API level, it runs the library's instrumented tests and the example app in its three modes, each script
@@ -212,7 +212,7 @@ jobs:
         run: |
           sdkmanager=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
           printf '%s\n' "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >>"$GITHUB_PATH"
-          ndk=$(sed -n 's/^silodirect\.ndkVersion=//p' android/gradle.properties)
+          ndk=$(sed -n 's/^prairiedirect\.ndkVersion=//p' android/gradle.properties)
           # Later steps use the pinned NDK, the alignment check's llvm-readelf included, not the image's default one.
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >>"$GITHUB_ENV"
           # The runner image ships this NDK today; a later image may not.
@@ -225,7 +225,7 @@ jobs:
       - name: 16 KB alignment of the published AAR's native libraries
         run: |
           lib=$RUNNER_TEMP/aar-jni
-          unzip -q -o "$RUNNER_TEMP/aar/repo/org/siloserver/direct-android/$VERSION/direct-android-$VERSION.aar" 'jni/*' -d "$lib"
+          unzip -q -o "$RUNNER_TEMP/aar/repo/org/prairieserver/direct-android/$VERSION/direct-android-$VERSION.aar" 'jni/*' -d "$lib"
           scripts/check-elf-align.sh "$lib/jni/arm64-v8a/libgojni.so" "$lib/jni/armeabi-v7a/libgojni.so" "$lib/jni/x86_64/libgojni.so"
       # One API level is enough: the build is the same on both, and these checks need no emulator.
       - name: An app resolves the AAR from a Maven folder and from the release's layout
@@ -234,7 +234,7 @@ jobs:
           scripts/check-android-consumer.sh "$RUNNER_TEMP/consumer-maven" maven "$RUNNER_TEMP/aar/repo" "$VERSION"
           layout=$RUNNER_TEMP/release-layout/v$VERSION
           mkdir -p "$layout"
-          cp "$RUNNER_TEMP/aar/repo/org/siloserver/direct-android/$VERSION/direct-android-$VERSION".{aar,module,pom} "$layout/"
+          cp "$RUNNER_TEMP/aar/repo/org/prairieserver/direct-android/$VERSION/direct-android-$VERSION".{aar,module,pom} "$layout/"
           scripts/check-android-consumer.sh "$RUNNER_TEMP/consumer-release" release "$RUNNER_TEMP/release-layout" "$VERSION"
       # Both API levels upload their build, so release.yml can compare two builds of the commit from two runners.
       - name: Upload the AAR, its POM and its module file for the release
@@ -242,7 +242,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-api${{ matrix.api }}
-          path: ${{ runner.temp }}/aar/repo/org/siloserver/direct-android/${{ env.VERSION }}/
+          path: ${{ runner.temp }}/aar/repo/org/prairieserver/direct-android/${{ env.VERSION }}/
           if-no-files-found: error
           retention-days: 30
       - name: KVM, the emulator and the API ${{ matrix.api }} system image

@@ -1,7 +1,7 @@
-Third-party notices for Silo Direct
+Third-party notices for Prairie Direct
 
-Silo Direct's Apple XCFramework and Android AAR each carry a Go library. That library links the Go runtime and
-standard library and the Go modules below, so the binaries redistribute them. Silo Direct's own license is in LICENSE.
+Prairie Direct's Apple XCFramework and Android AAR each carry a Go library. That library links the Go runtime and
+standard library and the Go modules below, so the binaries redistribute them. Prairie Direct's own license is in LICENSE.
 
 scripts/third-party-notices.sh writes this file from the package graph of what each binary builds (see the script for
 the targets). Do not edit it by hand: run the script again after go.mod changes. License and notice files are copied as

@@ -99,7 +99,7 @@ adb shell pm list features | grep -E 'android.hardware.(wifi|telephony)' || echo
 cd "$aar/android"
 build_rc=0
 timeout -k 30 "${GRADLE_LIMIT_S:-1500}" ./gradlew --console=plain --no-daemon :library:assembleDebugAndroidTest \
-	-PsilodirectAar="$aar/gomobile/silodirect.aar" \
+	-PprairiedirectAar="$aar/gomobile/prairiedirect.aar" \
 	-PshunpikeGlue="$(cat "$aar/glue-dir.txt")" || build_rc=$?
 ((build_rc == 0)) || {
 	echo "FAIL run-android-tests: building the test APK exited $build_rc on API $api (124 or 137: it did not finish in ${GRADLE_LIMIT_S:-1500} s)" >&2
@@ -114,7 +114,7 @@ test_apk=$(find "$aar/android/library/build/outputs/apk/androidTest" -name '*.ap
 # The test app is the library's test APK, which instruments itself: its package is the library's namespace plus .test, and its runner
 # is testInstrumentationRunner (android/library/build.gradle.kts). -t: it is a test-only APK. -g: as the Android plugin installs
 # it, with every runtime permission granted.
-package=org.siloserver.direct.test
+package=org.prairieserver.direct.test
 runner=androidx.test.runner.AndroidJUnitRunner
 echo "-- install the test APK without streaming and run the tests (API $api)"
 adb install --no-streaming -t -r -g "$test_apk"

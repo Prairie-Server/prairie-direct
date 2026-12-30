@@ -13,7 +13,7 @@
 # GOOS/GOARCH it ships for, with cgo on as in the builds:
 #   - Apple, scripts/build-apple.sh: ./cabi for ios/arm64 (device and simulator, tvOS too: Go builds tvOS as GOOS=ios),
 #     darwin/arm64 and darwin/amd64.
-#   - Android, scripts/build-android.sh: ./silodirect and the two packages gomobile's generated main package imports,
+#   - Android, scripts/build-android.sh: ./prairiedirect and the two packages gomobile's generated main package imports,
 #     golang.org/x/mobile/bind/java and golang.org/x/mobile/bind/seq, for android/arm64, android/arm and android/amd64.
 # A module in go.mod that no shipped package imports (a test or tool dependency) is not listed, because no binary carries it.
 #
@@ -65,9 +65,9 @@ targets=(
 	"ios/arm64 ./cabi"
 	"darwin/arm64 ./cabi"
 	"darwin/amd64 ./cabi"
-	"android/arm64 ./silodirect golang.org/x/mobile/bind/java golang.org/x/mobile/bind/seq"
-	"android/arm ./silodirect golang.org/x/mobile/bind/java golang.org/x/mobile/bind/seq"
-	"android/amd64 ./silodirect golang.org/x/mobile/bind/java golang.org/x/mobile/bind/seq"
+	"android/arm64 ./prairiedirect golang.org/x/mobile/bind/java golang.org/x/mobile/bind/seq"
+	"android/arm ./prairiedirect golang.org/x/mobile/bind/java golang.org/x/mobile/bind/seq"
+	"android/amd64 ./prairiedirect golang.org/x/mobile/bind/java golang.org/x/mobile/bind/seq"
 )
 
 # One line per linked package, its fields split by "|" (not a tab: read joins adjacent tabs, and the two replacement fields
@@ -307,10 +307,10 @@ done <<<"$firsts"
 
 render() {
 	cat <<EOF
-Third-party notices for Silo Direct
+Third-party notices for Prairie Direct
 
-Silo Direct's Apple XCFramework and Android AAR each carry a Go library. That library links the Go runtime and
-standard library and the Go modules below, so the binaries redistribute them. Silo Direct's own license is in LICENSE.
+Prairie Direct's Apple XCFramework and Android AAR each carry a Go library. That library links the Go runtime and
+standard library and the Go modules below, so the binaries redistribute them. Prairie Direct's own license is in LICENSE.
 
 scripts/third-party-notices.sh writes this file from the package graph of what each binary builds (see the script for
 the targets). Do not edit it by hand: run the script again after go.mod changes. License and notice files are copied as

@@ -1,5 +1,5 @@
 // Command conformance is the app double that roadtest's cells run. It enrolls a
-// device against a Silo server, plays one item by a script, and prints one JSON
+// device against a Prairie server, plays one item by a script, and prints one JSON
 // record of what happened (startup, seeks, stalls, plans, advice, bytes by route).
 //
 //	conformance --request FILE --state DIR --script FILE [--mode cold|play] [--forced-regular] [--low-power]
@@ -26,15 +26,15 @@ import (
 
 	peer "github.com/darthShadow/shunpike/engine/peerhttp3"
 
-	"github.com/Silo-Server/silo-direct/internal/conformance"
-	"github.com/Silo-Server/silo-direct/silodirect"
+	"github.com/prairie-server/prairie-direct/internal/conformance"
+	"github.com/prairie-server/prairie-direct/prairiedirect"
 )
 
 const (
 	exitFailed  = 1
 	exitRefused = 2
 	// ticketHeader carries the enrollment ticket on coordination requests.
-	ticketHeader = "Silo-Signaling-Ticket"
+	ticketHeader = "Prairie-Signaling-Ticket"
 	// lowPowerState is the platform state that --low-power installs.
 	lowPowerState = `{"low_power":true,"foreground":true,"route_epoch":1}`
 )
@@ -94,7 +94,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		rec = conformance.RunCold(ctx, cfg)
 	} else {
 		if o.lowPower {
-			silodirect.SetPlatform(lowPowerState)
+			prairiedirect.SetPlatform(lowPowerState)
 		}
 		rec = conformance.RunPlay(ctx, cfg)
 	}
@@ -145,5 +145,5 @@ func load(o options) (conformance.Config, error) {
 
 // newFacade makes the real facade the play mode drives.
 func newFacade(key []byte, req conformance.Request) (conformance.Facade, error) {
-	return silodirect.New(&silodirect.Config{BaseURL: req.Origin, DeviceID: "conformance", NodeKey: key})
+	return prairiedirect.New(&prairiedirect.Config{BaseURL: req.Origin, DeviceID: "conformance", NodeKey: key})
 }

@@ -1,4 +1,4 @@
-package org.siloserver.example
+package org.prairieserver.example
 
 import android.app.Activity
 import android.graphics.Color

@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.darthshadow.shunpike.device.PlatformTrust

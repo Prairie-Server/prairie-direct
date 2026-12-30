@@ -1,10 +1,10 @@
-package silodirect
+package prairiedirect
 
 import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/Silo-Server/silo-direct/internal/mediaauth"
+	"github.com/prairie-server/prairie-direct/internal/mediaauth"
 )
 
 // mediaAuthorization is the app's MediaAuthorization, checked: the account bearer the

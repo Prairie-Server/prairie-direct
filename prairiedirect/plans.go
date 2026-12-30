@@ -1,4 +1,4 @@
-package silodirect
+package prairiedirect
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 
 	"github.com/darthShadow/shunpike/device"
 
-	wireplan "github.com/Silo-Server/silo-direct/internal/plan"
+	wireplan "github.com/prairie-server/prairie-direct/internal/plan"
 )
 
 // planOpen is one plan open the facade tracks, from its stage to its close.

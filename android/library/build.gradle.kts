@@ -1,11 +1,11 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// The Android library of the bundle: SiloDirectClient, shunpike's Kotlin glue and gomobile's output in one AAR.
+// The Android library of the bundle: PrairieDirectClient, shunpike's Kotlin glue and gomobile's output in one AAR.
 //
 // scripts/build-aar.sh runs it and passes the two inputs:
-//   -PsilodirectAar=FILE   gomobile's AAR of ./silodirect (scripts/build-android.sh writes it)
+//   -PprairiedirectAar=FILE   gomobile's AAR of ./prairiedirect (scripts/build-android.sh writes it)
 //   -PshunpikeGlue=DIR     shunpike's device/android folder, from the same shunpike version the Go side uses
-//   -PsilodirectVersion=V  the version of the publication (default 0.0.0-dev)
+//   -PprairiedirectVersion=V  the version of the publication (default 0.0.0-dev)
 //
 // The Android plugin refuses a direct local .aar dependency when it builds an AAR, so the build unpacks gomobile's AAR:
 // its classes.jar becomes a local JAR dependency, which the plugin packs into this AAR's libs/, and its jni/ folder is
@@ -17,9 +17,9 @@ plugins {
     `maven-publish`
 }
 
-val gomobileAar = providers.gradleProperty("silodirectAar")
+val gomobileAar = providers.gradleProperty("prairiedirectAar")
 val shunpikeGlue = providers.gradleProperty("shunpikeGlue")
-val publishVersion = providers.gradleProperty("silodirectVersion").orElse("0.0.0-dev")
+val publishVersion = providers.gradleProperty("prairiedirectVersion").orElse("0.0.0-dev")
 val gomobileDir = layout.buildDirectory.dir("gomobile")
 
 val unpackGomobile = tasks.register<Sync>("unpackGomobile") {
@@ -31,12 +31,12 @@ val unpackGomobile = tasks.register<Sync>("unpackGomobile") {
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(unpackGomobile) }
 
 android {
-    namespace = "org.siloserver.direct"
+    namespace = "org.prairieserver.direct"
     compileSdk = 36
     // Pinned to what GitHub's Ubuntu runner image holds, so a CI build installs nothing into the SDK.
     buildToolsVersion = "36.0.0"
     // From gradle.properties, which scripts/build-android.sh reads too, so gomobile and this build use one NDK.
-    ndkVersion = providers.gradleProperty("silodirect.ndkVersion").get()
+    ndkVersion = providers.gradleProperty("prairiedirect.ndkVersion").get()
 
     defaultConfig {
         minSdk = 24
@@ -79,22 +79,22 @@ afterEvaluate {
     publishing {
         publications {
             register<MavenPublication>("release") {
-                groupId = "org.siloserver"
+                groupId = "org.prairieserver"
                 artifactId = "direct-android"
                 version = publishVersion.get()
                 from(components["release"])
                 pom {
-                    name.set("Silo Direct for Android")
-                    description.set("Carries Silo media over a Direct connection: SiloDirectClient over a Go library.")
-                    url.set("https://github.com/Silo-Server/silo-direct")
+                    name.set("Prairie Direct for Android")
+                    description.set("Carries Prairie media over a Direct connection: PrairieDirectClient over a Go library.")
+                    url.set("https://github.com/prairie-server/prairie-direct")
                     licenses {
                         license {
                             name.set("BSD-3-Clause")
-                            url.set("https://github.com/Silo-Server/silo-direct/blob/main/LICENSE")
+                            url.set("https://github.com/prairie-server/prairie-direct/blob/main/LICENSE")
                         }
                     }
                     scm {
-                        url.set("https://github.com/Silo-Server/silo-direct")
+                        url.set("https://github.com/prairie-server/prairie-direct")
                     }
                 }
             }

@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import android.content.Context
 import android.os.SystemClock
@@ -6,7 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
-import silodirect.Silodirect
+import prairiedirect.Prairiedirect
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
@@ -37,7 +37,7 @@ internal class MockLab {
             connection.connectTimeout = 10_000
             connection.readTimeout = 30_000
             connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("X-Silo-Device-Id", device)
+            connection.setRequestProperty("X-Prairie-Device-Id", device)
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -82,10 +82,10 @@ internal class MockLab {
      * A client that has done what an app does before the engine can register: the capability document (with the coordination
      * leg on the lab's own listener), the connection path, the intent, and the enrollment. Close it when the test ends.
      */
-    fun enrolledClient(device: String, debug: Boolean = false, path: ConnectionPath = ConnectionPath.AUTOMATIC): SiloDirectClient {
+    fun enrolledClient(device: String, debug: Boolean = false, path: ConnectionPath = ConnectionPath.AUTOMATIC): PrairieDirectClient {
         val doc = JSONObject(request("GET", "/api/v2/capabilities/direct-connections", device))
         doc.put("coordination_url", "https://10.0.2.2:$coordPort/coordination")
-        val client = runBlocking { SiloDirectClient.create(context, base, device, "$base|$device", debug) { config -> Silodirect.new_(config) } }
+        val client = runBlocking { PrairieDirectClient.create(context, base, device, "$base|$device", debug) { config -> Prairiedirect.new_(config) } }
         try {
             runBlocking { client.setCapability(doc.toString()) }
             client.setConnectionPath(path)

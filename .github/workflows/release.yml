@@ -38,7 +38,7 @@ permissions:
 # One release run at a time. A newer push to a pull request cancels its older dry run. The group differs from the one
 # ci.yml computes when this workflow calls it, so neither waits for the other.
 concurrency:
-  group: silo-direct-release-${{ github.event_name == 'pull_request' && github.ref || 'dispatch' }}
+  group: prairie-direct-release-${{ github.event_name == 'pull_request' && github.ref || 'dispatch' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -169,13 +169,13 @@ jobs:
           cp "$RUNNER_TEMP/release/Package.swift" Package.swift
           git add Package.swift
           git commit --quiet -F - <<EOF
-          release: Silo Direct $VERSION
+          release: Prairie Direct $VERSION
 
-          Package.swift at the root names SiloDirectC.xcframework.zip of the GitHub
+          Package.swift at the root names PrairieDirectC.xcframework.zip of the GitHub
           release $TAG by URL and checksum, so SwiftPM can resolve this tag. The rest
           of the tree is commit $GITHUB_SHA, which the release was built from.
           EOF
-          git tag -a "$TAG" -m "Silo Direct $VERSION"
+          git tag -a "$TAG" -m "Prairie Direct $VERSION"
           commit=$(git rev-parse HEAD)
           remote=$(git ls-remote --tags origin | awk -v ref="refs/tags/$TAG^{}" '$2 == ref { print $1 }')
           if [[ -z $remote ]]; then
@@ -201,7 +201,7 @@ jobs:
           sha256() { sha256sum "$1" | cut -d' ' -f1; }
           assets=$RUNNER_TEMP/release/assets
           notes=$RUNNER_TEMP/release/notes.md
-          title="Silo Direct $VERSION"
+          title="Prairie Direct $VERSION"
           # A version with a pre-release part is published as a pre-release and does not become the latest release.
           prerelease=(--prerelease=false)
           [[ $VERSION != *-* ]] || prerelease=(--prerelease --latest=false)

@@ -1,4 +1,4 @@
-package silodirect
+package prairiedirect
 
 import (
 	"bytes"
@@ -25,7 +25,7 @@ import (
 	"github.com/darthShadow/shunpike/engine"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	wireplan "github.com/Silo-Server/silo-direct/internal/plan"
+	wireplan "github.com/prairie-server/prairie-direct/internal/plan"
 )
 
 const (
@@ -238,7 +238,7 @@ func testBase(t *testing.T) *url.URL {
 	return u
 }
 
-// testPin is a TLS pin as Silo sends it: the base64 of a SHA-256 digest. The real core refuses anything else.
+// testPin is a TLS pin as Prairie sends it: the base64 of a SHA-256 digest. The real core refuses anything else.
 var testPin = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x5a}, 32))
 
 // idleStatus is what the real core reports with nothing happening: it always fills the engine, path and advice
@@ -499,7 +499,7 @@ func TestSetTicketCarriesTheSigningHeaderAndNoMore(t *testing.T) {
 	if err := c.SetTicket("r1", "TICKET", time.Now().Add(time.Hour).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
-	if f.credID != "r1" || len(f.credentials) != 1 || !reflect.DeepEqual(f.credentials[0], http.Header{"Silo-Signaling-Ticket": {"TICKET"}}) {
+	if f.credID != "r1" || len(f.credentials) != 1 || !reflect.DeepEqual(f.credentials[0], http.Header{"Prairie-Signaling-Ticket": {"TICKET"}}) {
 		t.Errorf("the core got request %q header %v", f.credID, f.credentials)
 	}
 	if err := c.SetTicket("r1", "", 0); errCode(err) != "invalid_argument" {
@@ -704,7 +704,7 @@ func TestNewChecksItsConfig(t *testing.T) {
 			t.Errorf("config %d: got (%v, %v), want invalid_argument", i, c, err)
 		}
 	}
-	c, err := New(&Config{BaseURL: "https://example.com/silo/", DeviceID: "device-1"})
+	c, err := New(&Config{BaseURL: "https://example.com/prairie/", DeviceID: "device-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1431,7 +1431,7 @@ func withTwoLoopbackURLs(f *fakeCore) {
 	f.routeURLs = []string{loop + "/api/v2/stream/" + planSession, loop + "/api/v2/stream/" + planSession + "/subtitles/1.vtt?file_id=42"}
 }
 
-var wantRouteHeaders = http.Header{"Authorization": {"Bearer BEARERTOKEN"}, "X-Silo-Device-Id": {testDevice}}
+var wantRouteHeaders = http.Header{"Authorization": {"Bearer BEARERTOKEN"}, "X-Prairie-Device-Id": {testDevice}}
 
 func TestStageAuthorization(t *testing.T) {
 	c, f := newTestClient(t)
@@ -1534,7 +1534,7 @@ func TestAuthorizationValidation(t *testing.T) {
 		"an oversize bearer":             `{"bearer":"` + big + `"}`,
 		"CR and LF in a stream value":    `{"bearer":"b","stream_headers":{"X-A":"v\r\nINJECTED"}}`,
 		"a Host stream header":           `{"bearer":"b","stream_headers":{"Host":"INJECTED"}}`,
-		"the device ID header":           `{"bearer":"b","stream_headers":{"x-silo-device-id":"INJECTED"}}`,
+		"the device ID header":           `{"bearer":"b","stream_headers":{"x-prairie-device-id":"INJECTED"}}`,
 		"an oversize stream value":       `{"bearer":"b","stream_headers":{"X-A":"` + big + `"}}`,
 		"a repeated stream name":         `{"bearer":"b","stream_headers":{"x-a":"1","X-A":"2"}}`,
 		"stream headers that are a list": `{"bearer":"b","stream_headers":["INJECTED"]}`,
@@ -1588,7 +1588,7 @@ func TestUpdateAuthorization(t *testing.T) {
 	r := openPlan(t, c, planWithStreamHeaders("plan:a", `{"X-Plan":"PLANVALUE"}`))
 	ref := f.staged[0].ref
 	route := func(bearer string) http.Header {
-		return http.Header{"Authorization": {"Bearer " + bearer}, "X-Silo-Device-Id": {testDevice}}
+		return http.Header{"Authorization": {"Bearer " + bearer}, "X-Prairie-Device-Id": {testDevice}}
 	}
 	cases := []struct {
 		name      string

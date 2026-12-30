@@ -443,7 +443,7 @@ enum Wire {
         do {
             return try JSONDecoder().decode(type, from: Data(text.utf8))
         } catch {
-            throw SiloDirectError(code: .internal)
+            throw PrairieDirectError(code: .internal)
         }
     }
 
@@ -456,7 +456,7 @@ enum Wire {
               let http11 = object["require_http11"] as? Bool,
               let handle = object["handle"] as? String, !handle.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: plan)
-        else { throw SiloDirectError(code: .internal) }
+        else { throw PrairieDirectError(code: .internal) }
         return PlanRoute(plan: data, planID: planID, executor: executor, mediaTransport: transport, requireHTTP11: http11, handle: handle)
     }
 
@@ -471,7 +471,7 @@ enum Wire {
     static func probeRoute(from text: String) throws -> ProbeRoute {
         struct Probe: Decodable { let url: String }
         guard let url = URL(string: try decode(Probe.self, from: text).url) else {
-            throw SiloDirectError(code: .internal)
+            throw PrairieDirectError(code: .internal)
         }
         return ProbeRoute(url: url)
     }

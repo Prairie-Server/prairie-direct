@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import android.os.SystemClock
 import android.util.Base64
@@ -19,8 +19,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import silodirect.Client as GoClient
-import silodirect.Silodirect
+import prairiedirect.Client as GoClient
+import prairiedirect.Prairiedirect
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -55,13 +55,13 @@ private class FakeKeys : KeyStorage {
 }
 
 private fun newClient(keys: KeyStorage, waitMs: Long = 100) =
-    runBlocking { SiloDirectClient.create(context, BASE, "test-device", "unused", false, keys, waitMs) { config -> Silodirect.new_(config) } }
+    runBlocking { PrairieDirectClient.create(context, BASE, "test-device", "unused", false, keys, waitMs) { config -> Prairiedirect.new_(config) } }
 
 // A regular plan, which the library stages and activates with no host and no capability.
 private fun regularPlan(id: String) = """{"plan_id":"$id","session_id":"session-1","media_transport":"regular","effective_recipe":{"bitrate_kbps":8000}}"""
 
 // Updating the authorization of a live open succeeds, and of any other handle (staged, closed, replaced) is stale.
-private fun isLive(client: SiloDirectClient, route: PlanRoute) = runCatching { client.go.updateAuthorization(route.handle, """{"bearer":"token"}""") }.isSuccess
+private fun isLive(client: PrairieDirectClient, route: PlanRoute) = runCatching { client.go.updateAuthorization(route.handle, """{"bearer":"token"}""") }.isSuccess
 
 class ClientLifecycleInstrumentedTest {
     // The rotation's enroll action must not reach the app before its key is stored: an enrollment that is answered with a key
@@ -122,7 +122,7 @@ class ClientLifecycleInstrumentedTest {
         client.setLocalRoute(true)
         client.noteIntent(Intent.DETAIL)
         runBlocking { client.close() }
-        fun closed(call: suspend () -> Unit) = assertEquals(ErrorCode.CLOSED, (runCatching { runBlocking { call() } }.exceptionOrNull() as? SiloDirectException)?.code)
+        fun closed(call: suspend () -> Unit) = assertEquals(ErrorCode.CLOSED, (runCatching { runBlocking { call() } }.exceptionOrNull() as? PrairieDirectException)?.code)
         closed { client.status() }
         closed { client.speedComparison() }
         closed { client.setCapability(capabilityDocument()) }
@@ -198,7 +198,7 @@ class ClientLifecycleInstrumentedTest {
         val client = newClient(FakeKeys())
         try {
             for (call in listOf({ client.dismissAction("no-such-action") }, { client.dismissAction("no-such-action", "plan:a") })) {
-                assertEquals(ErrorCode.STALE, (runCatching { call() }.exceptionOrNull() as? SiloDirectException)?.code)
+                assertEquals(ErrorCode.STALE, (runCatching { call() }.exceptionOrNull() as? PrairieDirectException)?.code)
             }
         } finally {
             runBlocking { client.close() }
@@ -261,7 +261,7 @@ class ClientLifecycleInstrumentedTest {
             runBlocking { client.close() }
             caller.join(5_000)
             assertFalse("the wait was still running 5 s after the close", caller.isAlive)
-            assertEquals(ErrorCode.CLOSED, (outcome.get() as? SiloDirectException)?.code)
+            assertEquals(ErrorCode.CLOSED, (outcome.get() as? PrairieDirectException)?.code)
             assertTrue("the wait took ${SystemClock.elapsedRealtime() - started} ms to end", SystemClock.elapsedRealtime() - started < 8_000)
         } finally {
             runBlocking { client.close() }
@@ -313,7 +313,7 @@ class ClientLifecycleInstrumentedTest {
         }
         runBlocking {
             val job = launch(Dispatchers.Default) {
-                SiloDirectClient.create(context, BASE, "test-device", "unused", false, keys, 100) { config -> Silodirect.new_(config).also(goClient::set) }
+                PrairieDirectClient.create(context, BASE, "test-device", "unused", false, keys, 100) { config -> Prairiedirect.new_(config).also(goClient::set) }
             }
             creating.set(job)
             ready.countDown()
@@ -344,7 +344,7 @@ class ClientLifecycleInstrumentedTest {
                 gate.countDown()
                 closing.join()
             }
-            assertEquals(ErrorCode.CLOSED, (runCatching { client.speedComparison() }.exceptionOrNull() as? SiloDirectException)?.code)
+            assertEquals(ErrorCode.CLOSED, (runCatching { client.speedComparison() }.exceptionOrNull() as? PrairieDirectException)?.code)
         } finally {
             runBlocking { client.close() }
         }
@@ -379,7 +379,7 @@ class ClientLifecycleInstrumentedTest {
             }
             // Only this check's read is held: the wait thread's reads are the ones it races against.
             client.beforePublish = {
-                if (Thread.currentThread().name != "silodirect-wait" && armed.compareAndSet(true, false)) {
+                if (Thread.currentThread().name != "prairiedirect-wait" && armed.compareAndSet(true, false)) {
                     held.countDown()
                     release.await()
                 }
@@ -429,10 +429,10 @@ class ClientLifecycleInstrumentedTest {
             val route = runBlocking { client.openPlan(regularPlan("plan:a"), auth) }
             client.updateAuthorization(route, MediaAuthorization("refreshed"))
             val invalid = runCatching { client.updateAuthorization(route, MediaAuthorization("")) }.exceptionOrNull()
-            assertEquals(ErrorCode.INVALID_ARGUMENT, (invalid as? SiloDirectException)?.code)
+            assertEquals(ErrorCode.INVALID_ARGUMENT, (invalid as? PrairieDirectException)?.code)
             client.closePlan(route)
             val stale = runCatching { client.updateAuthorization(route, auth) }.exceptionOrNull()
-            assertEquals(ErrorCode.STALE, (stale as? SiloDirectException)?.code)
+            assertEquals(ErrorCode.STALE, (stale as? PrairieDirectException)?.code)
         } finally {
             runBlocking { client.close() }
         }
@@ -450,7 +450,7 @@ class ClientLifecycleInstrumentedTest {
         val client = newClient(FakeKeys())
         try {
             val failure = runCatching { client.sampleFailed("no-such-sample") }.exceptionOrNull()
-            assertEquals(ErrorCode.STALE, (failure as? SiloDirectException)?.code)
+            assertEquals(ErrorCode.STALE, (failure as? PrairieDirectException)?.code)
         } finally {
             runBlocking { client.close() }
         }

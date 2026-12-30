@@ -12,7 +12,7 @@ import (
 )
 
 // DeviceHeader is the header that carries the device ID on every media and probe request.
-const DeviceHeader = "X-Silo-Device-Id"
+const DeviceHeader = "X-Prairie-Device-Id"
 
 const (
 	// MaxBearer is the longest bearer the bundle accepts.

@@ -1,4 +1,4 @@
-// Command mockserver is the server the example apps play from. It answers the routes a Silo playback plan uses, the way a Silo
+// Command mockserver is the server the example apps play from. It answers the routes a Prairie playback plan uses, the way a Prairie
 // server answers them, and runs a real device-core host engine and coordination service behind them, so the bundle on a phone
 // or simulator finds the direct path, enrolls, signals and fetches media through its loopback gateway for real.
 //

@@ -5,7 +5,7 @@
 #   OUT_DIR  receives derived/ (xcodebuild's derived data), the example's executable per slice under
 #            derived/Build/Products/<Configuration>-<sdk>/ExamplePlayer, and ExamplePlayer.xcarchive
 #
-# Needs apple/SiloDirectC.xcframework (scripts/build-xcframework.sh) and macOS with Xcode. The example is a Swift package
+# Needs apple/PrairieDirectC.xcframework (scripts/build-xcframework.sh) and macOS with Xcode. The example is a Swift package
 # executable that depends on ../../apple the way an app does, so linking it proves each XCFramework slice, the module map's
 # link lines and the package's glue target on that platform. Per slice it checks:
 #   - vtool names the platform the slice is for (an executable of the wrong platform would link and not run).
@@ -19,8 +19,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
-[[ -d $root/apple/SiloDirectC.xcframework ]] || {
-	echo "FAIL build-example-apple: apple/SiloDirectC.xcframework does not exist: run scripts/build-xcframework.sh" >&2
+[[ -d $root/apple/PrairieDirectC.xcframework ]] || {
+	echo "FAIL build-example-apple: apple/PrairieDirectC.xcframework does not exist: run scripts/build-xcframework.sh" >&2
 	exit 1
 }
 
@@ -79,9 +79,9 @@ got=$(xcrun vtool -show-build "$shipped" | awk '$1 == "platform" { print $2 }' |
 # that device (ArchiveIntermediates/.../Release-iphoneos), and an app made from the executable embeds exactly these bundles
 # (scripts/sim-app.sh copies them in). So the manifest is read from there.
 # find -L: the bundle in BuildProductsPath can be a symlink to the one in UninstalledProducts, and find does not descend a symlink.
-manifest=$(find -L "$out/derived-archive" -path '*Release-iphoneos*' -path '*SiloDirect*.bundle*' -name PrivacyInfo.xcprivacy | head -n 1)
+manifest=$(find -L "$out/derived-archive" -path '*Release-iphoneos*' -path '*PrairieDirect*.bundle*' -name PrivacyInfo.xcprivacy | head -n 1)
 [[ -n $manifest ]] || {
-	echo "FAIL archive: the Release iOS build has no SiloDirect resource bundle with PrivacyInfo.xcprivacy. Each bundle, whether its path is a link, and its files:" >&2
+	echo "FAIL archive: the Release iOS build has no PrairieDirect resource bundle with PrivacyInfo.xcprivacy. Each bundle, whether its path is a link, and its files:" >&2
 	while IFS= read -r bundle; do
 		ls -ld "$bundle" >&2
 		find -L "$bundle" | head -n 20 >&2
@@ -89,7 +89,7 @@ manifest=$(find -L "$out/derived-archive" -path '*Release-iphoneos*' -path '*Sil
 	exit 1
 }
 plutil -lint "$manifest"
-# The manifest declares the required-reason APIs the Go runtime uses (apple/Sources/SiloDirect/PrivacyInfo.xcprivacy).
+# The manifest declares the required-reason APIs the Go runtime uses (apple/Sources/PrairieDirect/PrivacyInfo.xcprivacy).
 for reason in SystemBootTime FileTimestamp; do
 	plutil -convert xml1 -o - "$manifest" | grep -q "NSPrivacyAccessedAPICategory$reason" || {
 		echo "FAIL archive: $manifest does not declare $reason" >&2

@@ -1,4 +1,4 @@
-package silodirect
+package prairiedirect
 
 import (
 	"context"

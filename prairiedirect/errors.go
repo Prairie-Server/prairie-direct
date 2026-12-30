@@ -1,4 +1,4 @@
-package silodirect
+package prairiedirect
 
 import (
 	"bytes"
@@ -9,8 +9,8 @@ import (
 
 	"github.com/darthShadow/shunpike/device"
 
-	wireplan "github.com/Silo-Server/silo-direct/internal/plan"
-	"github.com/Silo-Server/silo-direct/internal/redact"
+	wireplan "github.com/prairie-server/prairie-direct/internal/plan"
+	"github.com/prairie-server/prairie-direct/internal/redact"
 )
 
 // codeError is an error that crosses a binding as JSON: {"code":"<code>","detail":"<detail>"},

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds the C ABI for every Apple slice and packs them as SiloDirectC.xcframework, with its zip and checksum.
+# Builds the C ABI for every Apple slice and packs them as PrairieDirectC.xcframework, with its zip and checksum.
 #
 # Usage: scripts/build-xcframework.sh OUT_DIR
-#   OUT_DIR  receives slices/ (scripts/build-apple.sh's output), SiloDirectC.xcframework, SiloDirectC.xcframework.zip and
+#   OUT_DIR  receives slices/ (scripts/build-apple.sh's output), PrairieDirectC.xcframework, PrairieDirectC.xcframework.zip and
 #            checksum.txt (the zip's SwiftPM checksum). The XCFramework is also copied to apple/, where Package.swift names it.
 #
-# Each slice ships its header and module.modulemap in Headers/SiloDirectC/; the map's `link framework` lines make a consumer
+# Each slice ships its header and module.modulemap in Headers/PrairieDirectC/; the map's `link framework` lines make a consumer
 # link what Go's runtime needs without a linker setting of its own. Needs macOS with Xcode and Go.
 set -euo pipefail
 # The zip records each file's mode, so the mode must not depend on the caller's umask.
@@ -21,20 +21,20 @@ args=()
 for slice in "${slices[@]}"; do
 	"$root/scripts/build-apple.sh" "$slice" "$out/slices"
 	# -headers copies a whole folder, so give each slice a folder that holds the header and the map and nothing else. They sit
-	# one level down, in Headers/SiloDirectC/: Xcode copies the headers of every static XCFramework an app links into one
+	# one level down, in Headers/PrairieDirectC/: Xcode copies the headers of every static XCFramework an app links into one
 	# include/ folder, so a module.modulemap at the root of Headers collides with any other XCFramework that puts one there
 	# ("Multiple commands produce include/module.modulemap"). Clang still finds the map, in a folder named after its module.
 	rm -rf "$out/headers/$slice"
-	mkdir -p "$out/headers/$slice/SiloDirectC"
-	cp "$out/slices/$slice/libsilodirect.h" "$out/slices/$slice/module.modulemap" "$out/headers/$slice/SiloDirectC/"
-	args+=(-library "$out/slices/$slice/libsilodirect.a" -headers "$out/headers/$slice")
+	mkdir -p "$out/headers/$slice/PrairieDirectC"
+	cp "$out/slices/$slice/libprairiedirect.h" "$out/slices/$slice/module.modulemap" "$out/headers/$slice/PrairieDirectC/"
+	args+=(-library "$out/slices/$slice/libprairiedirect.a" -headers "$out/headers/$slice")
 done
 
-rm -rf "$out/SiloDirectC.xcframework" "$out/SiloDirectC.xcframework.zip"
-xcodebuild -create-xcframework "${args[@]}" -output "$out/SiloDirectC.xcframework"
+rm -rf "$out/PrairieDirectC.xcframework" "$out/PrairieDirectC.xcframework.zip"
+xcodebuild -create-xcframework "${args[@]}" -output "$out/PrairieDirectC.xcframework"
 # xcodebuild lists the slices in Info.plist in a different order on each run. Sorted by identifier, the same slices always
 # make the same file.
-python3 -I - "$out/SiloDirectC.xcframework/Info.plist" <<'EOF'
+python3 -I - "$out/PrairieDirectC.xcframework/Info.plist" <<'EOF'
 import plistlib
 import sys
 
@@ -54,12 +54,12 @@ EOF
 	cd "$out"
 	export TZ=UTC LC_ALL=C
 	# A file copied over one from an earlier run keeps that file's mode, whatever the umask.
-	chmod -R u=rwX,go=rX SiloDirectC.xcframework
-	find SiloDirectC.xcframework -exec touch -h -t 198001010000 {} +
-	find SiloDirectC.xcframework | sort | /usr/bin/zip -q -X -@ SiloDirectC.xcframework.zip
+	chmod -R u=rwX,go=rX PrairieDirectC.xcframework
+	find PrairieDirectC.xcframework -exec touch -h -t 198001010000 {} +
+	find PrairieDirectC.xcframework | sort | /usr/bin/zip -q -X -@ PrairieDirectC.xcframework.zip
 )
-(cd "$root/apple" && swift package compute-checksum "$out/SiloDirectC.xcframework.zip") >"$out/checksum.txt"
+(cd "$root/apple" && swift package compute-checksum "$out/PrairieDirectC.xcframework.zip") >"$out/checksum.txt"
 
-rm -rf "$root/apple/SiloDirectC.xcframework"
-cp -R "$out/SiloDirectC.xcframework" "$root/apple/SiloDirectC.xcframework"
-echo "ok SiloDirectC.xcframework: $(wc -c <"$out/SiloDirectC.xcframework.zip" | tr -d ' ') byte zip, checksum $(cat "$out/checksum.txt")"
+rm -rf "$root/apple/PrairieDirectC.xcframework"
+cp -R "$out/PrairieDirectC.xcframework" "$root/apple/PrairieDirectC.xcframework"
+echo "ok PrairieDirectC.xcframework: $(wc -c <"$out/PrairieDirectC.xcframework.zip" | tr -d ' ') byte zip, checksum $(cat "$out/checksum.txt")"

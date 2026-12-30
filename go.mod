@@ -1,4 +1,4 @@
-module github.com/Silo-Server/silo-direct
+module github.com/prairie-server/prairie-direct
 
 go 1.27.5
 

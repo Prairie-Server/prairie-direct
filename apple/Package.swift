@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// The Swift package of the bundle. SiloDirectC.xcframework is built by scripts/build-xcframework.sh and is not committed.
+// The Swift package of the bundle. PrairieDirectC.xcframework is built by scripts/build-xcframework.sh and is not committed.
 //
 // A release tag's commit adds a Package.swift at the repository root, so SwiftPM can resolve the repository by URL and
 // version. scripts/release-manifest.sh writes it from this file, changing only the two lines marked "release:": the sources
@@ -11,28 +11,28 @@ import PackageDescription
 // cannot name a source folder outside its own root; scripts/check-glue.sh fails when the copy differs from the glue of the
 // shunpike version the Go side builds against.
 let sources = "Sources" // release: sources
-let siloDirectC = Target.binaryTarget(name: "SiloDirectC", path: "SiloDirectC.xcframework") // release: binary target
+let prairieDirectC = Target.binaryTarget(name: "PrairieDirectC", path: "PrairieDirectC.xcframework") // release: binary target
 
 let package = Package(
-    name: "SiloDirect",
+    name: "PrairieDirect",
     platforms: [.iOS(.v18), .tvOS("26.0"), .macOS("26.0")],
     products: [
-        .library(name: "SiloDirect", targets: ["SiloDirect"]),
+        .library(name: "PrairieDirect", targets: ["PrairieDirect"]),
     ],
     targets: [
-        siloDirectC,
+        prairieDirectC,
         .target(name: "ShunpikeDevice", path: "\(sources)/ShunpikeDevice"),
         .target(
-            name: "SiloDirect",
-            dependencies: ["SiloDirectC", "ShunpikeDevice"],
-            path: "\(sources)/SiloDirect",
+            name: "PrairieDirect",
+            dependencies: ["PrairieDirectC", "ShunpikeDevice"],
+            path: "\(sources)/PrairieDirect",
             resources: [.process("PrivacyInfo.xcprivacy")]
         ),
         // The Keychain checks, run as an app (scripts/run-apple-checks.sh): a package test bundle has no host app, so it has no
         // keychain entitlement. Not a product, so a package that depends on this one never sees it.
         .executableTarget(
             name: "KeyChecks",
-            dependencies: ["SiloDirect", "ShunpikeDevice", "SiloDirectC"],
+            dependencies: ["PrairieDirect", "ShunpikeDevice", "PrairieDirectC"],
             path: "\(sources)/KeyChecks"
         ),
     ],

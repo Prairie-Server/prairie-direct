@@ -32,7 +32,7 @@ const (
 	session1      = "11111111-1111-4111-8111-111111111111"
 )
 
-// mock is an httptest stand-in for the Silo routes the driver calls.
+// mock is an httptest stand-in for the Prairie routes the driver calls.
 type mock struct {
 	srv *httptest.Server
 
@@ -75,7 +75,7 @@ func newMockServer(t *testing.T, useTLS bool) *mock {
 		m.enrolls++
 		m.enrollBody = append(m.enrollBody, b)
 		m.mu.Unlock()
-		if r.Header.Get("X-Silo-Device-Id") == "" {
+		if r.Header.Get("X-Prairie-Device-Id") == "" {
 			http.Error(w, "device header", http.StatusBadRequest)
 			return
 		}
@@ -181,9 +181,9 @@ func newMockServer(t *testing.T, useTLS bool) *mock {
 		}
 		_, _ = io.WriteString(w, strings.Repeat("f", fontBytes))
 	})
-	// Silo selects the device's Direct state by X-Silo-Device-Id: a request without it is refused and noted.
+	// Prairie selects the device's Direct state by X-Prairie-Device-Id: a request without it is refused and noted.
 	guarded := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/v2/") && r.Header.Get("X-Silo-Device-Id") == "" {
+		if strings.HasPrefix(r.URL.Path, "/api/v2/") && r.Header.Get("X-Prairie-Device-Id") == "" {
 			m.mu.Lock()
 			m.noDevice = append(m.noDevice, r.Method+" "+r.URL.Path)
 			m.mu.Unlock()
@@ -256,7 +256,7 @@ func (m *mock) config(t *testing.T, script []Op, state string) Config {
 	req := m.request()
 	api := NewAPI(req, m.tlsConf, false)
 	t.Cleanup(api.Close)
-	return Config{Request: req, Script: script, StateDir: state, API: api, TicketHeader: "Silo-Signaling-Ticket", NodeKeyString: NodeKeyString}
+	return Config{Request: req, Script: script, StateDir: state, API: api, TicketHeader: "Prairie-Signaling-Ticket", NodeKeyString: NodeKeyString}
 }
 
 // fakeLauncher stands in for the engine: its session reports the path it is given
@@ -466,7 +466,7 @@ func mustKey(t *testing.T, dir string) []byte {
 	return key
 }
 
-// fakeFacade stands in for silodirect.Client: it raises an enroll action until a ticket
+// fakeFacade stands in for prairiedirect.Client: it raises an enroll action until a ticket
 // arrives and returns each plan unchanged, with the executor it is given.
 type fakeFacade struct {
 	mu             sync.Mutex
@@ -652,7 +652,7 @@ func (m *mock) newGateway(t *testing.T, f *fakeFacade) string {
 		r.URL.Path = strings.TrimPrefix(r.URL.Path, f.gatewayPath)
 		director(r)
 		r.Header.Set("Authorization", "Bearer "+f.bearer)
-		r.Header.Set("X-Silo-Device-Id", deviceID)
+		r.Header.Set("X-Prairie-Device-Id", deviceID)
 		for k, v := range f.gwHeaders {
 			r.Header.Set(k, v)
 		}
@@ -999,7 +999,7 @@ func TestEveryRequestCarriesTheDeviceID(t *testing.T) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.noDevice) != 0 {
-		t.Errorf("requests without X-Silo-Device-Id: %v", m.noDevice)
+		t.Errorf("requests without X-Prairie-Device-Id: %v", m.noDevice)
 	}
 	if len(m.starts) != 2 {
 		t.Errorf("%d starts reached the server, want 2", len(m.starts))
@@ -1273,7 +1273,7 @@ func TestGatewayRequestsCarryNoCredentialAndNoOutputHoldsTheBearer(t *testing.T)
 		t.Fatalf("the gateway saw %d requests, want the stream's and three resources'", len(f.gwSeen))
 	}
 	for i, h := range f.gwSeen {
-		for _, name := range []string{"Authorization", "Cookie", "X-Plan-Header", "X-Profile-Id", "X-Silo-Device-Id"} {
+		for _, name := range []string{"Authorization", "Cookie", "X-Plan-Header", "X-Profile-Id", "X-Prairie-Device-Id"} {
 			if v := h.Values(name); len(v) != 0 {
 				t.Errorf("request %d reached the gateway with %s", i, name)
 			}

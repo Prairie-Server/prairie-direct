@@ -3,8 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // The example app: one player screen that walks the bundle's contract in order (Integration.kt).
 //
 // Build inputs, all Gradle properties:
-//   -PsilodirectRepo=DIR      the Maven folder that holds org.siloserver:direct-android (scripts/build-aar.sh writes it)
-//   -PsilodirectVersion=V     the bundle's version
+//   -PprairiedirectRepo=DIR      the Maven folder that holds org.prairieserver:direct-android (scripts/build-aar.sh writes it)
+//   -PprairiedirectVersion=V     the bundle's version
 //   -PexampleBaseUrl=URL      the server (a real app gets this from its sign-in)
 //   -PexampleToken=TOKEN      the bearer token
 //   -PexampleItem=ID          the item to play
@@ -17,12 +17,12 @@ plugins {
 fun property(name: String) = providers.gradleProperty(name).get()
 
 android {
-    namespace = "org.siloserver.example"
+    namespace = "org.prairieserver.example"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "org.siloserver.example"
+        applicationId = "org.prairieserver.example"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -46,7 +46,7 @@ android {
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
-    implementation("org.siloserver:direct-android:${property("silodirectVersion")}")
+    implementation("org.prairieserver:direct-android:${property("prairiedirectVersion")}")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds the Android AAR: gomobile binds ./silodirect for arm64-v8a, armeabi-v7a and x86_64 at API 24.
+# Builds the Android AAR: gomobile binds ./prairiedirect for arm64-v8a, armeabi-v7a and x86_64 at API 24.
 #
 # Usage: scripts/build-android.sh OUT_DIR
-#   OUT_DIR  receives silodirect.aar (and bin/, the two pinned tools built from go.mod, and the replaced Go runtime file)
+#   OUT_DIR  receives prairiedirect.aar (and bin/, the two pinned tools built from go.mod, and the replaced Go runtime file)
 #
 # Needs Go, a JDK with javac, the Android SDK (ANDROID_HOME) and, under $ANDROID_HOME/ndk, the NDK that android/gradle.properties
-# names in silodirect.ndkVersion (r28 or later). The android job in .github/workflows/ci.yml sets all of them up.
+# names in prairiedirect.ndkVersion (r28 or later). The android job in .github/workflows/ci.yml sets all of them up.
 set -euo pipefail
 
 out=${1:?usage: build-android.sh OUT_DIR}
@@ -16,8 +16,8 @@ out=$(cd "$out" && pwd)
 cd "$root"
 
 # Bind with the NDK the library build uses, whatever ANDROID_NDK_HOME says on entry: GitHub's Ubuntu runners point it at an older one.
-ndk=$(sed -n 's/^silodirect\.ndkVersion=//p' android/gradle.properties)
-export ANDROID_NDK_HOME=${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}/ndk/${ndk:?android/gradle.properties names no silodirect.ndkVersion}
+ndk=$(sed -n 's/^prairiedirect\.ndkVersion=//p' android/gradle.properties)
+export ANDROID_NDK_HOME=${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}/ndk/${ndk:?android/gradle.properties names no prairiedirect.ndkVersion}
 [[ -d $ANDROID_NDK_HOME ]] || {
 	echo "FAIL build-android: NDK $ndk is not installed: sdkmanager --install 'ndk;$ndk'" >&2
 	exit 1
@@ -51,11 +51,11 @@ printf '{"Replace": {"%s": "%s"}}\n' "$runtime" "$out/os_linux32.go" >"$out/over
 # gomobile's temporary folder, whose random name made every build differ. One path stays: gomobile binds from a generated
 # module that replaces this module with the checkout's folder, and Go records that replacement in the library's build
 # information, so two checkouts at different paths still build different bytes. That holds for the library in the published
-# AAR, which the Android plugin strips (scripts/build-aar.sh); the unstripped one in OUT_DIR/silodirect.aar also keeps the
+# AAR, which the Android plugin strips (scripts/build-aar.sh); the unstripped one in OUT_DIR/prairiedirect.aar also keeps the
 # NDK's include folders in its C debug information.
 GOROOT=$goroot GOTOOLCHAIN=local PATH="$out/bin:$goroot/bin:$PATH" gomobile bind -v -trimpath -overlay "$out/overlay.json" \
 	-target=android/arm64,android/arm,android/amd64 \
 	-androidapi 24 \
 	-ldflags=-extldflags=-Wl,-z,max-page-size=16384 \
-	-o "$out/silodirect.aar" \
-	./silodirect
+	-o "$out/prairiedirect.aar" \
+	./prairiedirect

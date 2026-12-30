@@ -1,12 +1,12 @@
-# Silo Direct
+# Prairie Direct
 
-Silo Direct carries Silo media over a Direct connection from a phone, tablet or TV. It ships as one Android AAR and one Apple XCFramework. Inside each is a Go library: the Silo adapter in this repository, over the generic `device` package of [shunpike](https://github.com/darthShadow/shunpike).
+Prairie Direct carries Prairie media over a Direct connection from a phone, tablet or TV. It ships as one Android AAR and one Apple XCFramework. Inside each is a Go library: the Prairie adapter in this repository, over the generic `device` package of [shunpike](https://github.com/darthShadow/shunpike).
 
 ## Integrate It
 
 Start with the [client contract, version 1](contract/v1.md). It lists what an app does, in order, from declaring the platform floors to signing out. Every JSON shape it names is defined in [contract/v1.schema.json](contract/v1.schema.json).
 
-Silo's [Direct Connections API](https://github.com/Silo-Server/silo-server/blob/main/docs/direct-connections-api.md) is the wire contract the bundle meets. The contract adds the app-side rules on top of it.
+Prairie's [Direct Connections API](https://github.com/prairie-server/prairie-server/blob/main/docs/direct-connections-api.md) is the wire contract the bundle meets. The contract adds the app-side rules on top of it.
 
 ## Example Apps
 
@@ -17,10 +17,10 @@ Each example is one bare player screen. It builds from the same artifact an app 
 
 ## Releases
 
-Each [release](https://github.com/Silo-Server/silo-direct/releases) publishes the bundle for both platforms, built and checked on GitHub's runners. Its notes say how an app takes it:
+Each [release](https://github.com/prairie-server/prairie-direct/releases) publishes the bundle for both platforms, built and checked on GitHub's runners. Its notes say how an app takes it:
 
 - Apple: Swift Package Manager resolves this repository by URL and version. The release tag's commit adds a `Package.swift` at the root that names the release's XCFramework zip by URL and checksum.
-- Android: Gradle resolves `org.siloserver:direct-android` from the release's files, with no credentials. Its one dependency, `kotlinx-coroutines-core`, comes from Maven Central as usual.
+- Android: Gradle resolves `org.prairieserver:direct-android` from the release's files, with no credentials. Its one dependency, `kotlinx-coroutines-core`, comes from Maven Central as usual.
 
 The [Release workflow](.github/workflows/release.yml) makes one. Run it on main as a dry run first, which builds and checks everything and publishes nothing, then with `publish`:
 
@@ -35,10 +35,10 @@ An app can carry one Go library. The bundle brings its own Go runtime, so an app
 
 ## License
 
-Silo Direct is licensed under `BSD-3-Clause`, the license of shunpike. See [LICENSE](LICENSE).
+Prairie Direct is licensed under `BSD-3-Clause`, the license of shunpike. See [LICENSE](LICENSE).
 
-The XCFramework and the AAR each link the Go runtime and the Go modules Silo Direct builds on, so an app that ships them redistributes those too. [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) holds their licenses. `scripts/third-party-notices.sh` writes it from the package graph of each binary, and CI fails when it no longer matches go.mod.
+The XCFramework and the AAR each link the Go runtime and the Go modules Prairie Direct builds on, so an app that ships them redistributes those too. [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) holds their licenses. `scripts/third-party-notices.sh` writes it from the package graph of each binary, and CI fails when it no longer matches go.mod.
 
-The response fixtures in [testdata/protocol_v3](testdata/protocol_v3) are copied from silo-server and stay under that repository's license, `AGPL-3.0-or-later`. Only tests read them; no build of the bundle contains them.
+The response fixtures in [testdata/protocol_v3](testdata/protocol_v3) are copied from prairie-server and stay under that repository's license, `AGPL-3.0-or-later`. Only tests read them; no build of the bundle contains them.
 
-The Silo name, logo and wordmark are trademarks of Silo Media L.L.C. and this license does not cover them. See the [trademark policy](https://github.com/Silo-Server/siloserver.org/blob/main/TRADEMARK.md).
+Prairie Direct is a rebranded copy of [Silo Direct](https://github.com/Silo-Server/silo-direct), copyright Silo Media L.L.C. and contributors. It keeps that project's history and license. Prairie is not affiliated with or endorsed by Silo Media L.L.C., and the license does not cover the Silo name, logo or wordmark, which are its trademarks.

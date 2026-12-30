@@ -1,10 +1,10 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import android.content.Context
 import io.github.darthshadow.shunpike.device.PlatformObserver
 import io.github.darthshadow.shunpike.device.PlatformTrust
-import silodirect.Silodirect
-import silodirect.TrustVerifier
+import prairiedirect.Prairiedirect
+import prairiedirect.TrustVerifier
 
 // The engine's platform state is process-wide: one trust verifier and one network observer serve every client.
 internal object ProcessSetup {
@@ -15,10 +15,10 @@ internal object ProcessSetup {
     fun ensure(context: Context) {
         if (started) return
         val trust = PlatformTrust()
-        Silodirect.setTrustVerifier(object : TrustVerifier {
+        Prairiedirect.setTrustVerifier(object : TrustVerifier {
             override fun verify(host: String, chainDER: ByteArray) = trust.verify(host, chainDER)
         })
-        PlatformObserver.start(context) { Silodirect.setPlatform(it) }
+        PlatformObserver.start(context) { Prairiedirect.setPlatform(it) }
         started = true
     }
 }

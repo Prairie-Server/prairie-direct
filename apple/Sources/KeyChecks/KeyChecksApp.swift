@@ -1,7 +1,7 @@
 import Foundation
 import ShunpikeDevice
-@_spi(Testing) import SiloDirect
-import SiloDirectC
+@_spi(Testing) import PrairieDirect
+import PrairieDirectC
 import SwiftUI
 import UIKit
 
@@ -32,7 +32,7 @@ private func expect(_ condition: Bool, _ what: @autoclosure () -> String) throws
 private func expectCode(_ code: ErrorCode, _ body: () async throws -> Void) async throws {
     do {
         try await body()
-    } catch let error as SiloDirectError {
+    } catch let error as PrairieDirectError {
         try expect(error.code == code, "got the error code \(error.code.rawValue), want \(code.rawValue)")
         return
     }
@@ -73,7 +73,7 @@ private func waitFor(_ what: String, seconds: Double = 5, _ condition: () -> Boo
 }
 
 /// Starts a task that records every status of one subscription and whether the stream ended.
-private func collect(_ client: SiloDirectClient, into collected: Collected<Status>) -> Task<Void, Never> {
+private func collect(_ client: PrairieDirectClient, into collected: Collected<Status>) -> Task<Void, Never> {
     let stream = client.statuses()
     return Task {
         for await status in stream { collected.add(status) }
@@ -101,9 +101,9 @@ private func regularPlan(_ id: String) -> Data {
 /// Whether the library still holds `handle` as a staged plan: activating it works only if it does. This makes the plan live.
 private func activates(_ client: UInt, _ handle: String) -> Bool {
     var bytes = Array(handle.utf8CString)
-    let error = bytes.withUnsafeMutableBufferPointer { silodirect_activate_plan(client, $0.baseAddress) }
+    let error = bytes.withUnsafeMutableBufferPointer { prairiedirect_activate_plan(client, $0.baseAddress) }
     guard let error else { return true }
-    silodirect_free(error)
+    prairiedirect_free(error)
     return false
 }
 
@@ -113,10 +113,10 @@ private func isLive(_ client: UInt, _ route: PlanRoute) -> Bool {
     var handle = Array(route.handle.utf8CString)
     var authorization = Array(#"{"bearer":"token"}"#.utf8CString)
     let error = handle.withUnsafeMutableBufferPointer { h in
-        authorization.withUnsafeMutableBufferPointer { silodirect_update_authorization(client, h.baseAddress, $0.baseAddress) }
+        authorization.withUnsafeMutableBufferPointer { prairiedirect_update_authorization(client, h.baseAddress, $0.baseAddress) }
     }
     guard let error else { return true }
-    silodirect_free(error)
+    prairiedirect_free(error)
     return false
 }
 
@@ -137,7 +137,7 @@ private func leaveApp() { NotificationCenter.default.post(name: UIApplication.di
 private func returnToApp() { NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil) }
 
 /// Polls the client's status until `matches` holds, and fails with `what` after `seconds`. Waits on the state, never a fixed sleep.
-private func awaitStatus(_ client: SiloDirectClient, _ what: String, seconds: Double = 30, _ matches: (Status) -> Bool) async throws -> Status {
+private func awaitStatus(_ client: PrairieDirectClient, _ what: String, seconds: Double = 30, _ matches: (Status) -> Bool) async throws -> Status {
     let deadline = Date().addingTimeInterval(seconds)
     while true {
         let status = try await client.status()
@@ -149,12 +149,12 @@ private func awaitStatus(_ client: SiloDirectClient, _ what: String, seconds: Do
 
 /// Opens `plan`, and tries again when the path is not ready at that moment (`plan_not_runnable`). The path of a simulator that shares
 /// its network with the mock can drop and come back; an app that is told the plan cannot run waits for a path and opens it again.
-private func openWhenRunnable(_ client: SiloDirectClient, _ plan: Data, _ authorization: MediaAuthorization) async throws -> PlanRoute {
+private func openWhenRunnable(_ client: PrairieDirectClient, _ plan: Data, _ authorization: MediaAuthorization) async throws -> PlanRoute {
     var last: Error = Failure(description: "no attempt was made")
     for _ in 0..<5 {
         do {
             return try await client.openPlan(plan, authorization: authorization)
-        } catch let error as SiloDirectError where error.code.rawValue == "plan_not_runnable" {
+        } catch let error as PrairieDirectError where error.code.rawValue == "plan_not_runnable" {
             last = error
             _ = try await awaitStatus(client, "a direct path after plan_not_runnable") { $0.path == .direct }
         }
@@ -186,7 +186,7 @@ private struct Lab {
         request.httpMethod = method
         request.timeoutInterval = 30
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue(device, forHTTPHeaderField: "X-Silo-Device-Id")
+        request.setValue(device, forHTTPHeaderField: "X-Prairie-Device-Id")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -219,10 +219,10 @@ private struct Lab {
 
     /// A client that has done what an app does before the engine can register: the capability document (with the coordination leg
     /// on the lab's own listener), the connection path, the intent and the enrollment. `handle` receives the library's handle.
-    func enrolledClient(device: String, storageKey: String, path: ConnectionPath, handle: Latest<UInt>) async throws -> SiloDirectClient {
-        var hooks = SiloDirectClient.TestHooks()
+    func enrolledClient(device: String, storageKey: String, path: ConnectionPath, handle: Latest<UInt>) async throws -> PrairieDirectClient {
+        var hooks = PrairieDirectClient.TestHooks()
         hooks.onHandle = { handle.set($0) }
-        let client = try await SiloDirectClient(baseURL: base, deviceID: device, storageKey: storageKey, hooks: hooks)
+        let client = try await PrairieDirectClient(baseURL: base, deviceID: device, storageKey: storageKey, hooks: hooks)
         do {
             guard var document = try JSONSerialization.jsonObject(with: try await send("/api/v2/capabilities/direct-connections", device: device)) as? [String: Any] else {
                 throw Failure(description: "the capability document is not an object")
@@ -247,28 +247,28 @@ private struct Lab {
     }
 }
 
-/// What `SiloDirectError.native` makes of the C library's error text, as the package's error.
-private func nativeError(_ text: String) throws -> SiloDirectError {
-    guard let error = SiloDirectError.native(text) as? SiloDirectError else { throw Failure(description: "the text became another kind of error") }
+/// What `PrairieDirectError.native` makes of the C library's error text, as the package's error.
+private func nativeError(_ text: String) throws -> PrairieDirectError {
+    guard let error = PrairieDirectError.native(text) as? PrairieDirectError else { throw Failure(description: "the text became another kind of error") }
     return error
 }
 
 /// The C library's own status JSON for `handle`, nil once the handle is retired.
 private func nativeStatus(_ handle: UInt) -> String? {
-    guard let text = silodirect_status(handle) else { return nil }
-    defer { silodirect_free(text) }
+    guard let text = prairiedirect_status(handle) else { return nil }
+    defer { prairiedirect_free(text) }
     return String(cString: text)
 }
 
 /// Retires `handle` in the C library, as a close from another thread does.
 private func closeNative(_ handle: UInt) {
-    if let error = silodirect_close(handle) { silodirect_free(error) }
+    if let error = prairiedirect_close(handle) { prairiedirect_free(error) }
 }
 
 /// Whether the C library still holds an open client under `handle`.
 private func isOpen(_ handle: UInt) -> Bool {
-    guard let text = silodirect_status(handle) else { return false }
-    silodirect_free(text)
+    guard let text = prairiedirect_status(handle) else { return false }
+    prairiedirect_free(text)
     return true
 }
 
@@ -337,7 +337,7 @@ private final class Checks {
             try expect(NodeKeyStore(storageKey: String(repeating: "é", count: 513)) == nil, "counted characters, not bytes")
         }
         await check("a client with no capability advises regular and lists no action") {
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             let status = try await client.status()
             try expect(status.advice == .regular, "advice is \(status.advice.rawValue)")
             try expect(status.actions.isEmpty, "the client lists \(status.actions.count) actions")
@@ -346,23 +346,23 @@ private final class Checks {
         }
         await check("the client stores its node key and the next client keeps it") {
             let name = name()
-            let first = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name)
+            let first = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name)
             let stored = try unwrap(NodeKeyStore(storageKey: name)).load()
             try expect(stored?.count == 32, "no 32-byte key stored after the client started")
             await first.close()
-            let second = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name)
+            let second = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name)
             try expect(try unwrap(NodeKeyStore(storageKey: name)).load() == stored, "the next client changed the stored key")
             await second.close()
         }
         await check("an invalid storage key is invalid_argument") {
-            try await expectCode(.invalidArgument) { _ = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: "") }
+            try await expectCode(.invalidArgument) { _ = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: "") }
         }
         await check("a base URL with a scheme other than http or https is invalid_argument") {
             let ftp = URL(string: "ftp://media.example.test")!
-            try await expectCode(.invalidArgument) { _ = try await SiloDirectClient(baseURL: ftp, deviceID: "test-device", storageKey: name()) }
+            try await expectCode(.invalidArgument) { _ = try await PrairieDirectClient(baseURL: ftp, deviceID: "test-device", storageKey: name()) }
         }
         await check("an enroll ID that no action carries is stale") {
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             do {
                 try await expectCode(.stale) { try await client.setTicket(enrollID: "no-such-enroll", ticket: "ticket", expiresAtUnixMs: 4_102_444_800_000) }
             } catch {
@@ -373,16 +373,16 @@ private final class Checks {
         }
         await check("a client whose first key save fails is closed, not left running") {
             let healthyHandle = Latest<UInt>()
-            var healthyHooks = SiloDirectClient.TestHooks()
+            var healthyHooks = PrairieDirectClient.TestHooks()
             healthyHooks.onHandle = { healthyHandle.set($0) }
-            let healthy = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: healthyHooks)
+            let healthy = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: healthyHooks)
             try expect(isOpen(try unwrap(healthyHandle.value)), "the control: a started client's handle is not open")
             await healthy.close()
             let failedHandle = Latest<UInt>()
-            var failingHooks = SiloDirectClient.TestHooks()
+            var failingHooks = PrairieDirectClient.TestHooks()
             failingHooks.onHandle = { failedHandle.set($0) }
             failingHooks.saveKey = { _ in throw Failure(description: "a check refused the save") }
-            try await expectCode(.internal) { _ = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: failingHooks) }
+            try await expectCode(.internal) { _ = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: failingHooks) }
             let failed = try unwrap(failedHandle.value)
             try expect(failed != 0, "no client was created before the save failed")
             try expect(!isOpen(failed), "the client whose constructor threw is still open")
@@ -460,12 +460,12 @@ private final class Checks {
             }
         }
         await check("a cancelled native error is Swift's CancellationError") {
-            try expect(SiloDirectError.native(#"{"code":"cancelled"}"#) is CancellationError, "cancelled became another error")
+            try expect(PrairieDirectError.native(#"{"code":"cancelled"}"#) is CancellationError, "cancelled became another error")
         }
         await check("the status stream yields a change, not each timed-out wait") {
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.waitTimeoutMs = 200
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let seen = Counter()
             let collector = Task { for await _ in client.statuses() { seen.increment() } }
             // About seven waits time out in this time; none changes the status.
@@ -475,9 +475,9 @@ private final class Checks {
             try expect(seen.count == 1, "the stream yielded \(seen.count) statuses, want the first one only")
         }
         await check("a subscriber that starts after another ended gets the current status first") {
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.waitTimeoutMs = 200
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let first = Collected<Status>()
             let firstTask = collect(client, into: first)
             do {
@@ -503,9 +503,9 @@ private final class Checks {
             try expect(second.isFinished, "the second subscriber's stream did not end at close")
         }
         await check("two subscribers each get the current status, then the next; cancelling one leaves the other; close ends both") {
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.waitTimeoutMs = 200
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let a = Collected<Status>(), b = Collected<Status>(), c = Collected<Status>()
             let taskA = collect(client, into: a), taskB = collect(client, into: b), taskC = collect(client, into: c)
             func finish() async {
@@ -534,13 +534,13 @@ private final class Checks {
         await check("a node key that cannot be saved keeps its enroll action out of every status until a save works") {
             let saves = Collected<Data>()
             let failing = Latest<Bool>()
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.waitTimeoutMs = 100
             hooks.saveKey = { key in
                 if failing.value == true { throw Failure(description: "a check refused the save") }
                 saves.add(key)
             }
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let seen = Collected<Status>()
             let task = collect(client, into: seen)
             func finish() async { await client.close(); await task.value }
@@ -582,16 +582,16 @@ private final class Checks {
         await check("a status read that finds the library closed after the status shows no enroll action") {
             let handle = Latest<UInt>()
             let armed = Latest<Bool>()
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.waitTimeoutMs = 10_000
             hooks.onHandle = { handle.set($0) }
             // Only the check's own read closes the library: the wait thread reads too.
             hooks.afterStatusRead = {
-                guard Thread.current.name != "silodirect-wait", armed.value == true else { return }
+                guard Thread.current.name != "prairiedirect-wait", armed.value == true else { return }
                 armed.set(false)
                 closeNative(handle.value ?? 0)
             }
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             do {
                 try await client.setCapability(capabilityDocument())
                 await client.setConnectionPath(.automatic)
@@ -616,7 +616,7 @@ private final class Checks {
             let parkWake = Latest<Bool>()
             let parked = Latest<Bool>()
             let wake = DispatchSemaphore(value: 0)
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.waitTimeoutMs = 100
             hooks.saveKey = { key in
                 if failing.value == true { throw Failure(description: "a check refused the save") }
@@ -632,12 +632,12 @@ private final class Checks {
             }
             // Only the reads the check makes are held: the wait thread's reads are the ones it races against.
             hooks.beforePublish = {
-                guard Thread.current.name != "silodirect-wait", holdNext.value == true else { return }
+                guard Thread.current.name != "prairiedirect-wait", holdNext.value == true else { return }
                 holdNext.set(false)
                 held.set(true)
                 release.wait()
             }
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let seen = Collected<Status>()
             let task = collect(client, into: seen)
             func finish() async { release.signal(); wake.signal(); await client.close(); await task.value }
@@ -675,9 +675,9 @@ private final class Checks {
             await finish()
         }
         await check("after close the stream ends with the last status the app read, and calls answer closed") {
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.waitTimeoutMs = 10_000
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let seen = Collected<Status>()
             let task = collect(client, into: seen)
             do {
@@ -712,7 +712,7 @@ private final class Checks {
             let handle = Latest<UInt>()
             let holding = Latest<Bool>()
             let wake = DispatchSemaphore(value: 0)
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.waitTimeoutMs = 10_000
             hooks.onHandle = { handle.set($0) }
             // The wait thread is held before it reads, so the stream lags behind the library when the check closes the client.
@@ -720,7 +720,7 @@ private final class Checks {
                 guard holding.value == true else { return }
                 wake.wait()
             }
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let seen = Collected<Status>()
             let task = collect(client, into: seen)
             do {
@@ -747,9 +747,9 @@ private final class Checks {
         }
         await check("an open that is cancelled leaves the plan that plays") {
             let handle = Latest<UInt>()
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.onHandle = { handle.set($0) }
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let authorization = MediaAuthorization(bearer: "token")
             do {
                 let native = try unwrap(handle.value)
@@ -776,7 +776,7 @@ private final class Checks {
             let handle = Latest<UInt>()
             let armed = Latest<Bool>()
             let stagedHandle = Latest<String>()
-            var hooks = SiloDirectClient.TestHooks()
+            var hooks = PrairieDirectClient.TestHooks()
             hooks.onHandle = { handle.set($0) }
             // Once armed, the task cancels itself at the last point before the check that decides whether the staged plan goes live.
             hooks.beforeCommit = { staged in
@@ -784,7 +784,7 @@ private final class Checks {
                 stagedHandle.set(staged)
                 withUnsafeCurrentTask { $0?.cancel() }
             }
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name(), hooks: hooks)
             let authorization = MediaAuthorization(bearer: "token")
             do {
                 let native = try unwrap(handle.value)
@@ -806,7 +806,7 @@ private final class Checks {
             await client.close()
         }
         await check("an action that no status lists is stale to dismiss, with or without a plan ID") {
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             do {
                 try await expectCode(.stale) { try await client.dismissAction("no-such-action") }
                 try await expectCode(.stale) { try await client.dismissAction("no-such-action", planID: "plan:a") }
@@ -817,7 +817,7 @@ private final class Checks {
             await client.close()
         }
         await check("a strict client with no capability is told to stop, an automatic one is not, and a closed one throws closed") {
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             do {
                 await client.setConnectionPath(.directOnly)
                 let strict = try await client.mediaTransport()
@@ -833,7 +833,7 @@ private final class Checks {
             try await expectCode(.closed) { _ = try await client.mediaTransport() }
         }
         await check("cancelling the task of a strict wait ends it with CancellationError") {
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             do {
                 try await client.setCapability(capabilityDocument())
                 await client.setConnectionPath(.directOnly)
@@ -855,7 +855,7 @@ private final class Checks {
             await client.close()
         }
         await check("a strict wait that is still waiting ends with closed when the client closes") {
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             do {
                 try await client.setCapability(capabilityDocument())
                 await client.setConnectionPath(.directOnly)
@@ -872,7 +872,7 @@ private final class Checks {
             do {
                 _ = try await waiting.value
                 throw Failure(description: "the wait returned advice at close")
-            } catch let error as SiloDirectError {
+            } catch let error as PrairieDirectError {
                 try expect(error.code == .closed, "the wait ended with \(error.code.rawValue)")
             }
             try expect(Date().timeIntervalSince(started) < 5, "the wait took \(Date().timeIntervalSince(started)) s to end after close")
@@ -904,7 +904,7 @@ private final class Checks {
             try expect(regular.reason == .udpSlow, "the regular advice reason is \(String(describing: regular.reason))")
         }
         await check("an authorization update reaches a live open, is stale for a closed one and invalid when it is not an authorization") {
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             let authorization = MediaAuthorization(bearer: "token")
             do {
                 let route = try await client.openPlan(regularPlan("plan:a"), authorization: authorization)
@@ -919,7 +919,7 @@ private final class Checks {
             await client.close()
         }
         await check("a sample that no action lists is stale to report as failed") {
-            let client = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let client = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             do {
                 try await expectCode(.stale) { try await client.sampleFailed(sampleID: "no-such-sample") }
             } catch {
@@ -929,8 +929,8 @@ private final class Checks {
             await client.close()
         }
         await check("each client holds its own background claim, and closing one leaves the other working") {
-            let first = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
-            let second = try await SiloDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let first = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
+            let second = try await PrairieDirectClient(baseURL: base, deviceID: "test-device", storageKey: name())
             do {
                 await first.setBackgroundMedia(true)
                 await second.setBackgroundMedia(true)
@@ -1059,7 +1059,7 @@ private final class Checks {
             let claimDevice = lab.newDevice("claim")
             let plainDevice = lab.newDevice("plain")
             let claiming = try await lab.enrolledClient(device: claimDevice, storageKey: name(), path: .automatic, handle: claimHandle)
-            let plain: SiloDirectClient
+            let plain: PrairieDirectClient
             do {
                 plain = try await lab.enrolledClient(device: plainDevice, storageKey: name(), path: .automatic, handle: plainHandle)
             } catch {

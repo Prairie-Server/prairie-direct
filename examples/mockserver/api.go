@@ -31,7 +31,7 @@ func mustRead(name string) []byte {
 	return b
 }
 
-// api answers the routes a plan uses, with the shapes Silo's contract gives them: the direct-connections capability document,
+// api answers the routes a plan uses, with the shapes Prairie's contract gives them: the direct-connections capability document,
 // the enrollment route, the playback start route that returns a playback plan, a health route, and the progressive media route.
 type api struct {
 	token string
@@ -68,7 +68,7 @@ func (a *api) routes() http.Handler {
 	return mux
 }
 
-// auth checks the bearer token, which both the API and the media routes require, as Silo's do.
+// auth checks the bearer token, which both the API and the media routes require, as Prairie's do.
 func (a *api) auth(next http.HandlerFunc) http.HandlerFunc {
 	want := []byte("Bearer " + a.token)
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +114,7 @@ func (a *api) enrollment(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusBadRequest, "invalid_node_key")
 		return
 	}
-	device := r.Header.Get("X-Silo-Device-Id")
+	device := r.Header.Get("X-Prairie-Device-Id")
 	if device == "" {
 		problem(w, http.StatusBadRequest, "no_device")
 		return

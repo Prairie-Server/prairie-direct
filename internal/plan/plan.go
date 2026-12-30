@@ -1,6 +1,6 @@
-// Package plan turns a Silo V3 playback plan into a staged route of the device core.
+// Package plan turns a Prairie V3 playback plan into a staged route of the device core.
 //
-// Silo knowledge lives here and nowhere in the core: which plan fields carry media
+// Prairie knowledge lives here and nowhere in the core: which plan fields carry media
 // URLs, which gateway rule each URL kind gets, and when a plan cannot run on the
 // direct path. A Direct plan's media URLs are rewritten to the loopback URLs of the
 // core's stage; a regular plan passes through unchanged. Open stages the route and
@@ -21,7 +21,7 @@ import (
 
 	"github.com/darthShadow/shunpike/device"
 
-	"github.com/Silo-Server/silo-direct/internal/mediaauth"
+	"github.com/prairie-server/prairie-direct/internal/mediaauth"
 )
 
 // Executors say who plays the plan the caller gets back.
@@ -81,7 +81,7 @@ type Opened struct {
 }
 
 // subtitleExtra are the query parameters a subtitle request may add to the
-// projected URL (Silo's internal/playback/subtitle_stream.go:40-52).
+// projected URL (Prairie's internal/playback/subtitle_stream.go:40-52).
 var subtitleExtra = []string{"windowed", "position", "duration"}
 
 // paced are the deliveries the server paces itself, so the slow-UDP rule skips them.

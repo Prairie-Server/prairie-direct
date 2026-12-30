@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import org.json.JSONException
 import org.json.JSONObject
@@ -11,13 +11,13 @@ import kotlin.coroutines.cancellation.CancellationException
 @JvmInline
 value class ErrorCode(val wire: String) {
     companion object {
-        /** The answer or action named is no longer current. Read [SiloDirectClient.status] and act on what it lists. */
+        /** The answer or action named is no longer current. Read [PrairieDirectClient.status] and act on what it lists. */
         val STALE = ErrorCode("stale")
 
         /** The client is closed. */
         val CLOSED = ErrorCode("closed")
 
-        /** The plan cannot be carried on the direct path. Unless the Local route is active, the action that recovers it is in [SiloDirectClient.status]. */
+        /** The plan cannot be carried on the direct path. Unless the Local route is active, the action that recovers it is in [PrairieDirectClient.status]. */
         val PLAN_NOT_RUNNABLE = ErrorCode("plan_not_runnable")
 
         /** An argument is malformed. */
@@ -38,7 +38,7 @@ value class ErrorCode(val wire: String) {
  * A call failed. [code] says what to do; [detail] is text for a log. A detail never holds a header value, a token or
  * a URL query. The exception keeps no cause: a raw cause could carry the text that [detail] leaves out.
  */
-class SiloDirectException(val code: ErrorCode, val detail: String? = null) :
+class PrairieDirectException(val code: ErrorCode, val detail: String? = null) :
     Exception(if (detail == null) code.wire else "${code.wire}: $detail")
 
 /** `^[a-z][a-z0-9_]{0,63}$` */
@@ -53,26 +53,26 @@ private val codeShape = Regex("[a-z][a-z0-9_]{0,63}")
  * could name a URL. The code `cancelled` is the Go side's answer to a cancelled call, so it is Kotlin's [CancellationException].
  */
 internal fun Throwable.asDirect(): Exception {
-    if (this is SiloDirectException || this is CancellationException) return this as Exception
+    if (this is PrairieDirectException || this is CancellationException) return this as Exception
     val parsed = try {
         JSONObject(message.orEmpty())
     } catch (e: JSONException) {
-        return SiloDirectException(ErrorCode.INTERNAL)
+        return PrairieDirectException(ErrorCode.INTERNAL)
     }
-    val code = parsed.opt("code") as? String ?: return SiloDirectException(ErrorCode.INTERNAL)
+    val code = parsed.opt("code") as? String ?: return PrairieDirectException(ErrorCode.INTERNAL)
     return when {
         code == "cancelled" -> CancellationException("cancelled")
-        code in ErrorCode.known -> SiloDirectException(ErrorCode(code), (parsed.opt("detail") as? String)?.ifEmpty { null })
-        codeShape.matches(code) -> SiloDirectException(ErrorCode(code))
-        else -> SiloDirectException(ErrorCode.INTERNAL)
+        code in ErrorCode.known -> PrairieDirectException(ErrorCode(code), (parsed.opt("detail") as? String)?.ifEmpty { null })
+        codeShape.matches(code) -> PrairieDirectException(ErrorCode(code))
+        else -> PrairieDirectException(ErrorCode.INTERNAL)
     }
 }
 
 /** Reads what the Go library returned: a failure to read it is INTERNAL with no detail and no cause. */
 internal inline fun <T> decoding(block: () -> T): T = try {
     block()
-} catch (e: SiloDirectException) {
+} catch (e: PrairieDirectException) {
     throw e
 } catch (e: Exception) {
-    throw SiloDirectException(ErrorCode.INTERNAL)
+    throw PrairieDirectException(ErrorCode.INTERNAL)
 }

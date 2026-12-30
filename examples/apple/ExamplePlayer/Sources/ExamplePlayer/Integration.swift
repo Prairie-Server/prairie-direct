@@ -1,6 +1,6 @@
 import AVFoundation
 import Foundation
-import SiloDirect
+import PrairieDirect
 
 /// What the example needs to reach a server. In a real app these come from the sign-in; here the build writes them into
 /// Info.plist (ExampleBaseURL, ExampleToken, ExampleItem), so there is no login, browse or settings screen.
@@ -36,7 +36,7 @@ struct ExampleResult: Codable {
     var error = ""
 }
 
-/// The integration example: it walks contract v1 in order against a Silo server, and plays the result with AVPlayer.
+/// The integration example: it walks contract v1 in order against a Prairie server, and plays the result with AVPlayer.
 ///
 /// The numbered steps are the order the contract tells an app to follow. The app keeps its own sign-in, HTTP stack and
 /// player; the bundle sees only the capability document, the enrollment answers and the playback plan.
@@ -63,7 +63,7 @@ final class Integration {
     private func walk() async throws {
         // 1. Create one client per server and account. The storage key names both and holds no secret: the node key is
         //    stored under it, so the same name finds the same key on the next launch.
-        let client = try await SiloDirectClient(baseURL: config.baseURL, deviceID: "example-device", storageKey: "\(config.baseURL.absoluteString)|example-account")
+        let client = try await PrairieDirectClient(baseURL: config.baseURL, deviceID: "example-device", storageKey: "\(config.baseURL.absoluteString)|example-account")
         do {
             try await playOnce(client)
             try await playHLS(client)
@@ -76,7 +76,7 @@ final class Integration {
         await client.close()
     }
 
-    private func playOnce(_ client: SiloDirectClient) async throws {
+    private func playOnce(_ client: PrairieDirectClient) async throws {
         // 2. Fetch the capability document and give it to the client as it is. Tell the client the device's connection
         //    path (the app's own setting; automatic here).
         try await client.setCapability(String(decoding: try await get("/api/v2/capabilities/direct-connections"), as: UTF8.self))
@@ -130,7 +130,7 @@ final class Integration {
 
     /// One native-HLS plan, the second kind of plan a gateway carries: the same walk (start, open, play, close), with the
     /// plan's master playlist as the stream. Its playlists and segments need the app's headers like any other media request.
-    private func playHLS(_ client: SiloDirectClient) async throws {
+    private func playHLS(_ client: PrairieDirectClient) async throws {
         // A second play is a new intent: the engine parked when the first plan closed, so it needs the intent and a moment to find
         // the direct path again, as the first play did. Asking at once gets the regular transport.
         await client.noteIntent(.play)
@@ -152,7 +152,7 @@ final class Integration {
 
     // MARK: Actions
 
-    private func actOnActions(_ client: SiloDirectClient) async throws {
+    private func actOnActions(_ client: PrairieDirectClient) async throws {
         for _ in 0..<20 {
             let waiting = try await client.status().actions
             guard let action = waiting.first else { return }
@@ -177,7 +177,7 @@ final class Integration {
         }
     }
 
-    private func waitForDirectAdvice(_ client: SiloDirectClient, seconds: Int) async {
+    private func waitForDirectAdvice(_ client: PrairieDirectClient, seconds: Int) async {
         for _ in 0..<(seconds * 5) {
             if let status = try? await client.status(), status.advice == .direct { return }
             try? await Task.sleep(nanoseconds: 200_000_000)
@@ -199,7 +199,7 @@ final class Integration {
         var request = URLRequest(url: config.baseURL.appendingPathComponent(path))
         request.httpMethod = method
         request.setValue("Bearer \(config.token)", forHTTPHeaderField: "Authorization")
-        request.setValue("example-device", forHTTPHeaderField: "X-Silo-Device-Id")
+        request.setValue("example-device", forHTTPHeaderField: "X-Prairie-Device-Id")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -253,14 +253,14 @@ final class Integration {
             // The gateway sends the credentials, so the player attaches nothing: the loopback URL is all it needs.
             asset = AVURLAsset(url: url)
         } else if url.pathExtension == "m3u8" {
-            let headers = ["Authorization": "Bearer \(config.token)", "X-Silo-Device-Id": "example-device"]
+            let headers = ["Authorization": "Bearer \(config.token)", "X-Prairie-Device-Id": "example-device"]
             // A regular HLS plan: AVFoundation fetches the playlists and every segment itself. A resource loader can answer a segment
             // only with a redirect, and a redirect carries no header, so this option is the way to put the app's headers on each
             // request. Apple does not document it as a supported key, and a gateway plan does not need it.
             asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
         } else {
             // Progressive: the header loader adds the headers through AVFoundation's documented resource loader (HeaderLoader.swift).
-            let headers = ["Authorization": "Bearer \(config.token)", "X-Silo-Device-Id": "example-device"]
+            let headers = ["Authorization": "Bearer \(config.token)", "X-Prairie-Device-Id": "example-device"]
             let loader = HeaderLoader(headers: headers)
             guard let loaded = loader.asset(for: url) else { throw ServerProblem(code: "no_stream_url") }
             loaders.append(loader)

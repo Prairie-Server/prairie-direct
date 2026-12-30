@@ -3,7 +3,7 @@
 #
 # Usage: scripts/build-aar.sh OUT_DIR [VERSION]
 #   OUT_DIR  receives gomobile/ (scripts/build-android.sh's output) and repo/, the Maven folder with
-#            org/siloserver/direct-android/VERSION/direct-android-VERSION.aar, its POM and its module file
+#            org/prairieserver/direct-android/VERSION/direct-android-VERSION.aar, its POM and its module file
 #   VERSION  the publication's version; default 0.0.0-dev
 #
 # Gradle gets two inputs from here: gomobile's AAR, and shunpike's Kotlin glue from the shunpike version this module's
@@ -23,8 +23,8 @@ out=$(cd "$out" && pwd)
 
 echo "-- the classes gomobile bound (the Kotlin client calls these)"
 javap_dir=$(mktemp -d)
-unzip -q -o "$out/gomobile/silodirect.aar" classes.jar -d "$javap_dir"
-javap -cp "$javap_dir/classes.jar" silodirect.Silodirect silodirect.Client silodirect.Config silodirect.TrustVerifier
+unzip -q -o "$out/gomobile/prairiedirect.aar" classes.jar -d "$javap_dir"
+javap -cp "$javap_dir/classes.jar" prairiedirect.Prairiedirect prairiedirect.Client prairiedirect.Config prairiedirect.TrustVerifier
 rm -rf "$javap_dir"
 
 # The Kotlin glue and the Go core must come from one shunpike version. SHUNPIKE_DIR names a shunpike tree to take the glue from
@@ -52,10 +52,10 @@ cp -R "$root/android" "$out/android"
 rm -rf "$out/android/.gradle" "$out/android/.kotlin" "$out/android/library/build" "$out/android/build"
 cd "$out/android"
 ./gradlew --console=plain --no-daemon :library:publishReleasePublicationToLocalRepository \
-	-PsilodirectAar="$out/gomobile/silodirect.aar" \
+	-PprairiedirectAar="$out/gomobile/prairiedirect.aar" \
 	-PshunpikeGlue="$glue" \
-	-PsilodirectVersion="$version"
+	-PprairiedirectVersion="$version"
 cp -R library/build/repo "$out/repo"
 # The instrumented tests (scripts/run-android-tests.sh) build in this copy and need the same glue.
 echo "$glue" >"$out/glue-dir.txt"
-ls -l "$out/repo/org/siloserver/direct-android/$version/"
+ls -l "$out/repo/org/prairieserver/direct-android/$version/"

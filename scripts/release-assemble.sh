@@ -3,12 +3,12 @@
 # release notes. release.yml runs it; it publishes nothing.
 #
 # Usage: scripts/release-assemble.sh BUILT_DIR VERSION OUT_DIR [REPOSITORY]
-#   BUILT_DIR   the artifacts of release.yml's run, one folder each: apple/ (SiloDirectC.xcframework.zip, checksum.txt,
+#   BUILT_DIR   the artifacts of release.yml's run, one folder each: apple/ (PrairieDirectC.xcframework.zip, checksum.txt,
 #               toolchain.txt), apple-rebuild/ (checksum.txt of a second build on another runner), android-api24/ and
 #               android-api36/ (the AAR, POM and module file each API level's job built)
 #   VERSION     the release's version, such as 0.1.0; the tag is vVERSION
 #   OUT_DIR     receives assets/ (the files to attach, with SHA256SUMS), Package.swift and notes.md
-#   REPOSITORY  owner/name on GitHub; default Silo-Server/silo-direct
+#   REPOSITORY  owner/name on GitHub; default Prairie-Server/prairie-direct
 #
 # It fails when the zip's checksum is not the one its build recorded, when a file is missing, when THIRD_PARTY_NOTICES.txt
 # no longer matches the module graph, or when the binaries hold an absolute path of a build machine it does not expect.
@@ -20,7 +20,7 @@ usage="usage: release-assemble.sh BUILT_DIR VERSION OUT_DIR [REPOSITORY]"
 built=${1:?$usage}
 version=${2:?$usage}
 out=${3:?$usage}
-repository=${4:-Silo-Server/silo-direct}
+repository=${4:-Prairie-Server/prairie-direct}
 root=$(cd "$(dirname "$0")/.." && pwd)
 built=$(cd "$built" && pwd)
 mkdir -p "$out"
@@ -49,12 +49,12 @@ rm -rf "$assets"
 mkdir -p "$assets"
 
 echo "-- the files to attach"
-need "$built/apple/SiloDirectC.xcframework.zip"
+need "$built/apple/PrairieDirectC.xcframework.zip"
 need "$built/apple/checksum.txt"
 checksum=$(tr -d '[:space:]' <"$built/apple/checksum.txt")
-[[ $(sha256 "$built/apple/SiloDirectC.xcframework.zip") == "$checksum" ]] ||
+[[ $(sha256 "$built/apple/PrairieDirectC.xcframework.zip") == "$checksum" ]] ||
 	fail "the zip's SHA-256 is not the checksum its build recorded ($checksum)"
-cp "$built/apple/SiloDirectC.xcframework.zip" "$assets/"
+cp "$built/apple/PrairieDirectC.xcframework.zip" "$assets/"
 for ext in aar module pom; do
 	need "$built/android-api36/$artifact.$ext"
 	cp "$built/android-api36/$artifact.$ext" "$assets/"
@@ -66,7 +66,7 @@ echo "$sums" >"$assets/SHA256SUMS"
 cat "$assets/SHA256SUMS"
 
 echo "-- the release commit's Package.swift"
-scripts/release-manifest.sh "$out/Package.swift" "$download/SiloDirectC.xcframework.zip" "$checksum"
+scripts/release-manifest.sh "$out/Package.swift" "$download/PrairieDirectC.xcframework.zip" "$checksum"
 
 echo "-- two builds of each"
 again=$(tr -d '[:space:]' <"$built/apple-rebuild/checksum.txt" 2>/dev/null || true)
@@ -92,11 +92,11 @@ echo "-- absolute paths in the binaries"
 scan=$(mktemp -d)
 trap 'rm -rf "$scan"' EXIT
 unzip -q -o "$assets/$artifact.aar" 'jni/*' -d "$scan/aar"
-unzip -q -o "$assets/SiloDirectC.xcframework.zip" -d "$scan/xcframework"
+unzip -q -o "$assets/PrairieDirectC.xcframework.zip" -d "$scan/xcframework"
 android_libs=("$scan"/aar/jni/*/libgojni.so)
-apple_libs=("$scan"/xcframework/SiloDirectC.xcframework/*/libsilodirect.a)
+apple_libs=("$scan"/xcframework/PrairieDirectC.xcframework/*/libprairiedirect.a)
 [[ ${#android_libs[@]} == 3 && -f ${android_libs[0]} ]] || fail "the AAR does not hold libgojni.so for three ABIs"
-[[ ${#apple_libs[@]} == 5 && -f ${apple_libs[0]} ]] || fail "the XCFramework does not hold libsilodirect.a for five slices"
+[[ ${#apple_libs[@]} == 5 && -f ${apple_libs[0]} ]] || fail "the XCFramework does not hold libprairiedirect.a for five slices"
 # The folders where a build machine keeps users, checkouts, tools and temporary files, on GitHub's runners and on a Mac. A
 # path is matched wherever it occurs, since Go stores its strings back to back; these prefixes are specific enough that a
 # Go import path such as tailscale.com/types/opt/bool.go does not match.
@@ -128,7 +128,7 @@ tvos=$(sed -n 's/.*\.tvOS("\([0-9.]*\)").*/\1/p' apple/Package.swift)
 macos=$(sed -n 's/.*\.macOS("\([0-9.]*\)").*/\1/p' apple/Package.swift)
 minsdk=$(sed -n 's/^ *minSdk = \([0-9][0-9]*\)$/\1/p' android/library/build.gradle.kts)
 compilesdk=$(sed -n 's/^ *compileSdk = \([0-9][0-9]*\)$/\1/p' android/library/build.gradle.kts)
-ndk=$(sed -n 's/^silodirect\.ndkVersion=//p' android/gradle.properties)
+ndk=$(sed -n 's/^prairiedirect\.ndkVersion=//p' android/gradle.properties)
 agp=$(sed -n 's/.*id("com.android.library") version "\([^"]*\)".*/\1/p' android/build.gradle.kts)
 kotlin=$(sed -n 's/.*id("org.jetbrains.kotlin.android") version "\([^"]*\)".*/\1/p' android/build.gradle.kts)
 gomod=go$(sed -n 's/^go //p' go.mod)
@@ -137,7 +137,7 @@ shunpike=$(go list -m -f '{{.Version}}' github.com/darthShadow/shunpike)
 # Every path the scan finds must be one of these, each with what it is: PREFIX|WHAT. Anything else fails the release, since
 # it would be a path of the machine that built it.
 known=(
-	"/home/runner/work/|the folder this release was built from on GitHub's runner, which Go records in the build information: gomobile builds through a module that replaces silo-direct with that folder"
+	"/home/runner/work/|the folder this release was built from on GitHub's runner, which Go records in the build information: gomobile builds through a module that replaces prairie-direct with that folder"
 	"/Volumes/Android/buildbot|part of the NDK linker's version string, the same in every build with NDK $ndk"
 	"/Applications/Xcode.app/Contents/Developer|the SDK in the C debug information, written as Xcode's default location whatever folder the runner's Xcode is in"
 	"/tmp/go-build|the name Go gives its temporary build folder in place of the real one"
@@ -163,7 +163,7 @@ for value in "$contract" "$ios" "$tvos" "$macos" "$minsdk" "$compilesdk" "$ndk" 
 done
 
 cat >"$out/notes.md" <<EOF
-Silo Direct $version: the bundle that carries Silo media over a Direct connection, for Apple and Android apps. It is one Go library (this repository's adapter over [shunpike](https://github.com/darthShadow/shunpike) $shunpike) with a Swift client, \`SiloDirectClient\`, over an XCFramework, and a Kotlin client over an AAR.
+Prairie Direct $version: the bundle that carries Prairie media over a Direct connection, for Apple and Android apps. It is one Go library (this repository's adapter over [shunpike](https://github.com/darthShadow/shunpike) $shunpike) with a Swift client, \`PrairieDirectClient\`, over an XCFramework, and a Kotlin client over an AAR.
 
 It implements [client contract ${contract}](https://github.com/$repository/blob/$tag/contract/${contract}.md). Start there: it lists what an app does, in order, beginning with the platform floors and settings in step 1.
 
@@ -189,19 +189,19 @@ dependencies: [
     .package(url: "$url", exact: "$version"),
 ],
 // in the target:
-.product(name: "SiloDirect", package: "silo-direct"),
+.product(name: "PrairieDirect", package: "prairie-direct"),
 \`\`\`
 
 With XcodeGen:
 
 \`\`\`yaml
 packages:
-  SiloDirect:
+  PrairieDirect:
     url: $url
     exactVersion: $version
 \`\`\`
 
-SwiftPM downloads \`SiloDirectC.xcframework.zip\` from this release and checks it against the checksum in the tag's \`Package.swift\`. The XCFramework's module map links the system frameworks the Go runtime needs, so no linker setting is required.
+SwiftPM downloads \`PrairieDirectC.xcframework.zip\` from this release and checks it against the checksum in the tag's \`Package.swift\`. The XCFramework's module map links the system frameworks the Go runtime needs, so no linker setting is required.
 
 ### Android, with Gradle
 
@@ -213,13 +213,13 @@ dependencyResolutionManagement {
         exclusiveContent {
             forRepository {
                 ivy {
-                    name = "SiloDirect"
+                    name = "PrairieDirect"
                     url = uri("$url/releases/download")
                     patternLayout { artifact("v[revision]/[artifact]-[revision](-[classifier]).[ext]") }
                     metadataSources { gradleMetadata() }
                 }
             }
-            filter { includeModule("org.siloserver", "direct-android") }
+            filter { includeModule("org.prairieserver", "direct-android") }
         }
         google()
         mavenCentral()
@@ -227,7 +227,7 @@ dependencyResolutionManagement {
 }
 \`\`\`
 
-and depend on \`org.siloserver:direct-android:$version\`. For Gradle's dependency verification, the two files it checks are:
+and depend on \`org.prairieserver:direct-android:$version\`. For Gradle's dependency verification, the two files it checks are:
 
 \`\`\`
 $artifact.aar     sha256 $aar_sha
@@ -256,7 +256,7 @@ ${apple_explained:-  - none}
 
 ## License
 
-Silo Direct is licensed under BSD-3-Clause (\`LICENSE\`). The binaries link the Go runtime and the Go modules listed in \`THIRD_PARTY_NOTICES.txt\`, so an app that ships the bundle ships their notices too.
+Prairie Direct is licensed under BSD-3-Clause (\`LICENSE\`). The binaries link the Go runtime and the Go modules listed in \`THIRD_PARTY_NOTICES.txt\`, so an app that ships the bundle ships their notices too.
 EOF
 
 echo "ok release-assemble: $(find "$assets" -type f | wc -l | tr -d ' ') files, Package.swift and notes.md in $out"

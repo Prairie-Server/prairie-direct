@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import io.github.darthshadow.shunpike.device.PlatformObserver
 import kotlinx.coroutines.CancellationException
@@ -11,7 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import silodirect.Silodirect
+import prairiedirect.Prairiedirect
 import java.net.URL
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 class DirectLabInstrumentedTest {
     private val lab = MockLab()
-    private val clients = mutableListOf<SiloDirectClient>()
+    private val clients = mutableListOf<PrairieDirectClient>()
     private var platform: JSONObject? = null
 
     @After
@@ -31,21 +31,21 @@ class DirectLabInstrumentedTest {
         lab.setMode("good", "good")
         lab.setMediaKbps(0)
         // The app is in the foreground again, whatever a test left.
-        platform?.let { Silodirect.setPlatform(it.put("foreground", true).toString()) }
+        platform?.let { Prairiedirect.setPlatform(it.put("foreground", true).toString()) }
     }
 
     private fun client(device: String, path: ConnectionPath) = lab.enrolledClient(device, path = path).also { clients.add(it) }
 
-    private fun directPath(client: SiloDirectClient) = waitFor("a direct path", 30) { client.status().takeIf { it.path == PathLabel.DIRECT } }
+    private fun directPath(client: PrairieDirectClient) = waitFor("a direct path", 30) { client.status().takeIf { it.path == PathLabel.DIRECT } }
 
     // Opens [plan], and tries again when the path is not ready at that moment (plan_not_runnable): an app that is told the plan cannot
     // run waits for a path and opens it again.
-    private fun openWhenRunnable(client: SiloDirectClient, plan: String): PlanRoute {
-        var failure: SiloDirectException? = null
+    private fun openWhenRunnable(client: PrairieDirectClient, plan: String): PlanRoute {
+        var failure: PrairieDirectException? = null
         repeat(5) {
             try {
                 return runBlocking { client.openPlan(plan, lab.authorization()) }
-            } catch (e: SiloDirectException) {
+            } catch (e: PrairieDirectException) {
                 if (e.code != ErrorCode.PLAN_NOT_RUNNABLE) throw e
                 failure = e
                 directPath(client)
@@ -90,7 +90,7 @@ class DirectLabInstrumentedTest {
             client.sampleFailed(sample.sampleId)
             assertTrue("the sample action is still listed after it was reported failed", client.status().actions.none { it is Action.RegularSample })
             val again = runCatching { client.sampleFailed(sample.sampleId) }.exceptionOrNull()
-            assertEquals(ErrorCode.STALE, (again as? SiloDirectException)?.code)
+            assertEquals(ErrorCode.STALE, (again as? PrairieDirectException)?.code)
         } finally {
             reading.interrupt()
         }
@@ -103,11 +103,11 @@ class DirectLabInstrumentedTest {
         PlatformObserver.stop()
         PlatformObserver.start(context) { captured.compareAndSet(null, it) }
         PlatformObserver.stop()
-        PlatformObserver.start(context) { Silodirect.setPlatform(it) }
+        PlatformObserver.start(context) { Prairiedirect.setPlatform(it) }
         return JSONObject(captured.get()).put("route_epoch", System.currentTimeMillis())
     }
 
-    private fun isLive(client: SiloDirectClient, route: PlanRoute) = runCatching { client.go.updateAuthorization(route.handle, """{"bearer":"token"}""") }.isSuccess
+    private fun isLive(client: PrairieDirectClient, route: PlanRoute) = runCatching { client.go.updateAuthorization(route.handle, """{"bearer":"token"}""") }.isSuccess
 
     // A reopen waits for the path that the client's return from the background starts again. The wait ends when the caller is
     // cancelled, and the same reopen works once the path is back.
@@ -118,17 +118,17 @@ class DirectLabInstrumentedTest {
         val client = client(device, ConnectionPath.AUTOMATIC)
         directPath(client)
         val state = realPlatform().also { platform = it }
-        Silodirect.setPlatform(state.put("foreground", true).toString())
+        Prairiedirect.setPlatform(state.put("foreground", true).toString())
         val plan = lab.directPlan(device)
         val route = openWhenRunnable(client, plan)
         assertTrue("the control: the opened plan is not a live gateway route", route.executor == PlanRoute.Executor.GATEWAY && isLive(client, route))
 
         // The app leaves: the client closes its gateway and lists the route to reopen when the app returns. The return finds no
         // path, because the coordination leg presents an expired certificate.
-        Silodirect.setPlatform(state.put("foreground", false).toString())
+        Prairiedirect.setPlatform(state.put("foreground", false).toString())
         waitFor("the route to end when the app leaves", 15) { true.takeIf { !isLive(client, route) } }
         lab.setMode("expired", "good")
-        Silodirect.setPlatform(state.put("foreground", true).toString())
+        Prairiedirect.setPlatform(state.put("foreground", true).toString())
         waitFor("the reopen action", 15) {
             client.status().actions.filterIsInstance<Action.ReopenPlans>().firstOrNull { route.planId in it.planIds }
         }

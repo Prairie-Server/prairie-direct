@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import android.content.Context
 import io.github.darthshadow.shunpike.device.NodeKeyStore
@@ -24,9 +24,9 @@ import kotlin.coroutines.resumeWithException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
-import silodirect.Client as GoClient
-import silodirect.Config as GoConfig
-import silodirect.Silodirect
+import prairiedirect.Client as GoClient
+import prairiedirect.Config as GoConfig
+import prairiedirect.Prairiedirect
 
 /**
  * One server and one account's direct-media client.
@@ -42,7 +42,7 @@ import silodirect.Silodirect
  * The calls are safe from any thread. A call that waits on the network is a suspend function; cancelling it ends the wait
  * and throws [CancellationException].
  */
-class SiloDirectClient private constructor(
+class PrairieDirectClient private constructor(
     internal val go: GoClient,
     private val keys: KeyStorage,
     savedKey: ByteArray,
@@ -71,7 +71,7 @@ class SiloDirectClient private constructor(
             runCatching { go.close() }
             throw e
         }
-        Thread(::watch, "silodirect-wait").apply { isDaemon = true }.start()
+        Thread(::watch, "prairiedirect-wait").apply { isDaemon = true }.start()
     }
 
     /** The status after each change, starting with the current one. A slow collector sees the newest, never a stale one. */
@@ -256,7 +256,7 @@ class SiloDirectClient private constructor(
 
     // Every call that answers, opens or waits throws closed after close(); the setters do nothing.
     private fun ensureOpen() {
-        if (closed.get()) throw SiloDirectException(ErrorCode.CLOSED)
+        if (closed.get()) throw PrairieDirectException(ErrorCode.CLOSED)
     }
 
     // One thread waits for changes and refreshes the flow; Status holds the actions, so a missed wake loses nothing. Each wake also
@@ -301,7 +301,7 @@ class SiloDirectClient private constructor(
             try {
                 keys.save(key)
             } catch (e: NodeKeyStoreException) {
-                throw SiloDirectException(ErrorCode.INTERNAL)
+                throw PrairieDirectException(ErrorCode.INTERNAL)
             }
             savedKey = key
         }
@@ -316,8 +316,8 @@ class SiloDirectClient private constructor(
          * that is not an http or https URL, and [ErrorCode.INTERNAL] when the node key store fails. A cancelled caller closes the
          * client it started.
          */
-        suspend fun create(context: Context, baseUrl: String, deviceId: String, storageKey: String): SiloDirectClient =
-            create(context, baseUrl, deviceId, storageKey, debugLog = false) { config -> call { Silodirect.new_(config) } }
+        suspend fun create(context: Context, baseUrl: String, deviceId: String, storageKey: String): PrairieDirectClient =
+            create(context, baseUrl, deviceId, storageKey, debugLog = false) { config -> call { Prairiedirect.new_(config) } }
 
         // The instrumented tests read the engine's debug log (each line names the device), replace the node key store, shorten the
         // wait for a change and watch the Go client's life.
@@ -330,9 +330,9 @@ class SiloDirectClient private constructor(
             keyStorage: KeyStorage? = null,
             waitMs: Long = WAIT_MS,
             newGoClient: (GoConfig) -> GoClient,
-        ): SiloDirectClient {
+        ): PrairieDirectClient {
             // A caller that is cancelled once the client is started never gets it: `withContext` throws instead of returning it.
-            val started = AtomicReference<SiloDirectClient?>(null)
+            val started = AtomicReference<PrairieDirectClient?>(null)
             try {
                 return withContext(Dispatchers.IO) { createBlocking(context, baseUrl, deviceId, storageKey, debugLog, keyStorage, waitMs, newGoClient, started) }
             } catch (e: CancellationException) {
@@ -350,19 +350,19 @@ class SiloDirectClient private constructor(
             keyStorage: KeyStorage?,
             waitMs: Long,
             newGoClient: (GoConfig) -> GoClient,
-            started: AtomicReference<SiloDirectClient?>,
-        ): SiloDirectClient {
+            started: AtomicReference<PrairieDirectClient?>,
+        ): PrairieDirectClient {
             val app = context.applicationContext
             ProcessSetup.ensure(app)
             val keys = keyStorage ?: try {
                 AndroidKeyStorage(NodeKeyStore(app, storageKey))
             } catch (e: IllegalArgumentException) {
-                throw SiloDirectException(ErrorCode.INVALID_ARGUMENT, "the storage key is 1 to 1024 bytes of UTF-8")
+                throw PrairieDirectException(ErrorCode.INVALID_ARGUMENT, "the storage key is 1 to 1024 bytes of UTF-8")
             }
             val stored = try {
                 keys.load()
             } catch (e: NodeKeyStoreException) {
-                throw SiloDirectException(ErrorCode.INTERNAL)
+                throw PrairieDirectException(ErrorCode.INTERNAL)
             }
             val config = GoConfig().also {
                 it.baseURL = baseUrl
@@ -370,7 +370,7 @@ class SiloDirectClient private constructor(
                 it.nodeKey = stored ?: ByteArray(0)
                 it.debug = debugLog
             }
-            return SiloDirectClient(newGoClient(config), keys, stored ?: ByteArray(0), waitMs).also {
+            return PrairieDirectClient(newGoClient(config), keys, stored ?: ByteArray(0), waitMs).also {
                 started.set(it)
                 it.start()
             }
@@ -398,7 +398,7 @@ private class AndroidKeyStorage(private val store: NodeKeyStore) : KeyStorage {
 }
 
 /**
- * The newest status the client has read. The wait thread, [SiloDirectClient.status] and `close` each read the Go status and
+ * The newest status the client has read. The wait thread, [PrairieDirectClient.status] and `close` each read the Go status and
  * publish it, and their reads and publishes interleave: a publish never replaces a status with an older generation. After
  * [finish] a publish changes nothing, and every flow ends once it has delivered the newest status.
  */

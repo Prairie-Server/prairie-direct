@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Silo-Server/silo-direct/internal/redact"
+	"github.com/prairie-server/prairie-direct/internal/redact"
 )
 
 // mediaReadLimit bounds the first media GET of a cold run.

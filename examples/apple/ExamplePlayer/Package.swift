@@ -15,7 +15,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "ExamplePlayer",
-            dependencies: [.product(name: "SiloDirect", package: "apple")]
+            dependencies: [.product(name: "PrairieDirect", package: "apple")]
         ),
     ],
     swiftLanguageModes: [.v5]

@@ -2,7 +2,7 @@
 # Runs the Apple example on an iOS simulator against the mock server and checks what it did.
 #
 # Usage: scripts/run-example-apple.sh OUT_DIR
-#   OUT_DIR  needs apple/SiloDirectC.xcframework (scripts/build-xcframework.sh); receives build/ (the example built and
+#   OUT_DIR  needs apple/PrairieDirectC.xcframework (scripts/build-xcframework.sh); receives build/ (the example built and
 #            wrapped as an app by scripts/sim-app.sh), mock/ (the mock server's CA, ready file and log) and result.json
 #
 # Needs macOS with Xcode and Go. The steps:
@@ -20,7 +20,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
-bundle_id=org.siloserver.example
+bundle_id=org.prairieserver.example
 port=8443
 token=example-token
 item=example-item

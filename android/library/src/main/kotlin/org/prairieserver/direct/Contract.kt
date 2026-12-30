@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import org.json.JSONArray
 import org.json.JSONObject

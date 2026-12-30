@@ -1,6 +1,6 @@
 import Foundation
 import ShunpikeDevice
-import SiloDirectC
+import PrairieDirectC
 
 /// What a failed call asks the app to do. A later bundle can add a code, so switch over it with a `default`.
 public struct ErrorCode: RawRepresentable, Hashable, Sendable {
@@ -28,7 +28,7 @@ public struct ErrorCode: RawRepresentable, Hashable, Sendable {
 
 /// A call failed. `code` says what to do; `detail` is text for a log. A detail never holds a header value, a token or a URL
 /// query.
-public struct SiloDirectError: Error, Equatable, CustomStringConvertible, Sendable {
+public struct PrairieDirectError: Error, Equatable, CustomStringConvertible, Sendable {
     public let code: ErrorCode
     public let detail: String?
 
@@ -49,12 +49,12 @@ public struct SiloDirectError: Error, Equatable, CustomStringConvertible, Sendab
             let code: String
             let detail: String?
         }
-        guard let wire = try? JSONDecoder().decode(Wire.self, from: Data(text.utf8)) else { return SiloDirectError(code: .internal) }
+        guard let wire = try? JSONDecoder().decode(Wire.self, from: Data(text.utf8)) else { return PrairieDirectError(code: .internal) }
         if wire.code == "cancelled" { return CancellationError() }
         if ErrorCode.known.contains(wire.code) {
-            return SiloDirectError(code: ErrorCode(rawValue: wire.code), detail: wire.detail.flatMap { $0.isEmpty ? nil : $0 })
+            return PrairieDirectError(code: ErrorCode(rawValue: wire.code), detail: wire.detail.flatMap { $0.isEmpty ? nil : $0 })
         }
-        return SiloDirectError(code: isCodeShaped(wire.code) ? ErrorCode(rawValue: wire.code) : .internal)
+        return PrairieDirectError(code: isCodeShaped(wire.code) ? ErrorCode(rawValue: wire.code) : .internal)
     }
 
     /// `^[a-z][a-z0-9_]{0,63}$`.
@@ -77,7 +77,7 @@ public struct SiloDirectError: Error, Equatable, CustomStringConvertible, Sendab
 ///
 /// Calls that wait on the network run off the actor, so `status()` and the other quick calls never queue behind them.
 /// Each `statuses()` call is its own stream: it yields the current status first and the newest one after each change.
-public actor SiloDirectClient {
+public actor PrairieDirectClient {
     private let core: Core
 
     /// Makes the client. It reads and writes the node key store, which the actor's executor does, not the caller's thread.
@@ -204,7 +204,7 @@ public actor SiloDirectClient {
 
     /// Records a finished speed reading.
     public func recordReading(_ reading: Reading) throws {
-        guard let data = try? JSONEncoder().encode(reading) else { throw SiloDirectError(code: .invalidArgument) }
+        guard let data = try? JSONEncoder().encode(reading) else { throw PrairieDirectError(code: .invalidArgument) }
         try core.recordReading(String(decoding: data, as: UTF8.self))
     }
 
@@ -242,21 +242,21 @@ final class Core: @unchecked Sendable {
     private var savedKey: Data // under `lock`
     private var closed = false
     private var lastCallID: Int64 = 0
-    private let hooks: SiloDirectClient.TestHooks
+    private let hooks: PrairieDirectClient.TestHooks
     let hub = StatusHub()
 
     // The platform state is process-wide: one observer serves every client.
     private static let platformOnce: Void = {
         PlatformObserver.shared.start { state in
-            withMutableCString(state) { silodirect_set_platform($0) }
+            withMutableCString(state) { prairiedirect_set_platform($0) }
         }
     }()
 
     static func startPlatform() { _ = platformOnce }
 
-    init(baseURL: String, deviceID: String, storageKey: String, hooks: SiloDirectClient.TestHooks) throws {
+    init(baseURL: String, deviceID: String, storageKey: String, hooks: PrairieDirectClient.TestHooks) throws {
         guard let keys = NodeKeyStore(storageKey: storageKey) else {
-            throw SiloDirectError(code: .invalidArgument, detail: "the storage key is 1 to 1024 bytes of UTF-8")
+            throw PrairieDirectError(code: .invalidArgument, detail: "the storage key is 1 to 1024 bytes of UTF-8")
         }
         self.keys = keys
         self.hooks = hooks
@@ -264,13 +264,13 @@ final class Core: @unchecked Sendable {
         do {
             stored = try keys.load()
         } catch {
-            throw SiloDirectError(code: .internal)
+            throw PrairieDirectError(code: .internal)
         }
         var handle: UInt = 0
         var key = [UInt8](stored ?? Data())
         let err = withMutableCString(baseURL) { base in
             withMutableCString(deviceID) { device in
-                key.withUnsafeMutableBufferPointer { silodirect_new(base, device, $0.baseAddress, Int32($0.count), &handle) }
+                key.withUnsafeMutableBufferPointer { prairiedirect_new(base, device, $0.baseAddress, Int32($0.count), &handle) }
             }
         }
         try Core.check(err)
@@ -281,23 +281,23 @@ final class Core: @unchecked Sendable {
             try saveKeyIfChanged()
         } catch {
             // The client is not handed out, so nothing else can close it: it would keep its goroutines and its handle.
-            Core.take(silodirect_close(handle))
+            Core.take(prairiedirect_close(handle))
             throw error
         }
     }
 
     // MARK: Calls
 
-    func setCapability(_ document: String) throws { try Core.check(withMutableCString(document) { silodirect_set_capability(handle, $0) }) }
-    func setConnectionPath(_ path: String) { withMutableCString(path) { silodirect_set_connection_path(handle, $0) } }
-    func setLocalRoute(_ active: Bool) { silodirect_set_local_route(handle, active ? 1 : 0) }
+    func setCapability(_ document: String) throws { try Core.check(withMutableCString(document) { prairiedirect_set_capability(handle, $0) }) }
+    func setConnectionPath(_ path: String) { withMutableCString(path) { prairiedirect_set_connection_path(handle, $0) } }
+    func setLocalRoute(_ active: Bool) { prairiedirect_set_local_route(handle, active ? 1 : 0) }
 
     func setTicket(_ enrollID: String, _ ticket: String, _ expiresAtUnixMs: Int64) throws {
-        try Core.check(withMutableCString(enrollID) { id in withMutableCString(ticket) { silodirect_set_ticket(handle, id, $0, expiresAtUnixMs) } })
+        try Core.check(withMutableCString(enrollID) { id in withMutableCString(ticket) { prairiedirect_set_ticket(handle, id, $0, expiresAtUnixMs) } })
     }
 
     func enrollFailed(_ enrollID: String, _ code: String) throws {
-        try Core.check(withMutableCString(enrollID) { id in withMutableCString(code) { silodirect_enroll_failed(handle, id, $0) } })
+        try Core.check(withMutableCString(enrollID) { id in withMutableCString(code) { prairiedirect_enroll_failed(handle, id, $0) } })
         // A node key that another device holds rotates the key, and the next enroll action names the new one: store it, then
         // publish. When the store fails the action stays withheld and the wait thread tries again.
         if code == "direct_node_key_conflict" {
@@ -306,7 +306,7 @@ final class Core: @unchecked Sendable {
         }
     }
 
-    func noteIntent(_ kind: String) { withMutableCString(kind) { silodirect_note_intent(handle, $0) } }
+    func noteIntent(_ kind: String) { withMutableCString(kind) { prairiedirect_note_intent(handle, $0) } }
 
     /// Names a call that `cancel` can end. Each call gets its own, from 1.
     func nextCallID() -> Int64 {
@@ -316,17 +316,17 @@ final class Core: @unchecked Sendable {
         return lastCallID
     }
 
-    func setBackgroundMedia(_ playing: Bool) { silodirect_set_background_media(handle, playing) }
+    func setBackgroundMedia(_ playing: Bool) { prairiedirect_set_background_media(handle, playing) }
 
     func mediaTransport(_ callID: Int64) throws -> String {
-        try Core.result { out in silodirect_media_transport(handle, callID, &out) }
+        try Core.result { out in prairiedirect_media_transport(handle, callID, &out) }
     }
 
-    func cancel(_ callID: Int64) { silodirect_cancel(handle, callID) }
+    func cancel(_ callID: Int64) { prairiedirect_cancel(handle, callID) }
 
     func stagePlan(_ callID: Int64, _ plan: String, _ authorization: String) throws -> String {
         try Core.result { out in
-            withMutableCString(plan) { p in withMutableCString(authorization) { a in silodirect_stage_plan(handle, callID, p, a, &out) } }
+            withMutableCString(plan) { p in withMutableCString(authorization) { a in prairiedirect_stage_plan(handle, callID, p, a, &out) } }
         }
     }
 
@@ -349,25 +349,25 @@ final class Core: @unchecked Sendable {
         return route
     }
 
-    func activatePlan(_ planHandle: String) throws { try Core.check(withMutableCString(planHandle) { silodirect_activate_plan(handle, $0) }) }
-    func discardPlan(_ planHandle: String) { withMutableCString(planHandle) { silodirect_discard_plan(handle, $0) } }
-    func closePlan(_ planHandle: String) { withMutableCString(planHandle) { silodirect_close_plan(handle, $0) } }
+    func activatePlan(_ planHandle: String) throws { try Core.check(withMutableCString(planHandle) { prairiedirect_activate_plan(handle, $0) }) }
+    func discardPlan(_ planHandle: String) { withMutableCString(planHandle) { prairiedirect_discard_plan(handle, $0) } }
+    func closePlan(_ planHandle: String) { withMutableCString(planHandle) { prairiedirect_close_plan(handle, $0) } }
 
     func updateAuthorization(_ planHandle: String, _ authorization: String) throws {
-        try Core.check(withMutableCString(planHandle) { h in withMutableCString(authorization) { silodirect_update_authorization(handle, h, $0) } })
+        try Core.check(withMutableCString(planHandle) { h in withMutableCString(authorization) { prairiedirect_update_authorization(handle, h, $0) } })
     }
 
     func dismissAction(_ actionID: String, _ planID: String) throws {
-        try Core.check(withMutableCString(actionID) { id in withMutableCString(planID) { silodirect_dismiss_action(handle, id, $0) } })
+        try Core.check(withMutableCString(actionID) { id in withMutableCString(planID) { prairiedirect_dismiss_action(handle, id, $0) } })
     }
 
     func openProbe(_ callID: Int64, _ sizeBytes: Int64, _ authorization: String) throws -> String {
-        try Core.result { out in withMutableCString(authorization) { silodirect_open_probe(handle, callID, sizeBytes, $0, &out) } }
+        try Core.result { out in withMutableCString(authorization) { prairiedirect_open_probe(handle, callID, sizeBytes, $0, &out) } }
     }
-    func sampleFailed(_ sampleID: String) throws { try Core.check(withMutableCString(sampleID) { silodirect_sample_failed(handle, $0) }) }
-    func recordReading(_ reading: String) throws { try Core.check(withMutableCString(reading) { silodirect_record_reading(handle, $0) }) }
+    func sampleFailed(_ sampleID: String) throws { try Core.check(withMutableCString(sampleID) { prairiedirect_sample_failed(handle, $0) }) }
+    func recordReading(_ reading: String) throws { try Core.check(withMutableCString(reading) { prairiedirect_record_reading(handle, $0) }) }
     func speedComparison() throws -> String {
-        guard let text = Core.take(silodirect_speed_comparison(handle)) else { throw SiloDirectError(code: .closed) }
+        guard let text = Core.take(prairiedirect_speed_comparison(handle)) else { throw PrairieDirectError(code: .closed) }
         return text
     }
 
@@ -380,7 +380,7 @@ final class Core: @unchecked Sendable {
     func readStatus() throws -> Status {
         readLock.lock()
         defer { readLock.unlock() }
-        guard let text = Core.take(silodirect_status(handle)) else { throw SiloDirectError(code: .closed) }
+        guard let text = Core.take(prairiedirect_status(handle)) else { throw PrairieDirectError(code: .closed) }
         var status = try Wire.decode(Status.self, from: text)
         hooks.afterStatusRead?()
         if !isKeySaved() { status = status.withoutEnroll() }
@@ -397,7 +397,7 @@ final class Core: @unchecked Sendable {
         guard first else { return }
         // The streams end with the status as it stands at close.
         _ = try? readStatus()
-        Core.take(silodirect_close(handle))
+        Core.take(prairiedirect_close(handle))
         hub.finish()
     }
 
@@ -408,9 +408,9 @@ final class Core: @unchecked Sendable {
         let thread = Thread { [self] in
             var generation: Int64 = 0
             while !isClosed {
-                let err = silodirect_wait_change(handle, hooks.waitTimeoutMs, &generation)
+                let err = prairiedirect_wait_change(handle, hooks.waitTimeoutMs, &generation)
                 if let text = Core.take(err) {
-                    if (SiloDirectError.native(text) as? SiloDirectError)?.code == .closed { break }
+                    if (PrairieDirectError.native(text) as? PrairieDirectError)?.code == .closed { break }
                     Thread.sleep(forTimeInterval: 1) // an unexpected failure must not spin
                     continue
                 }
@@ -420,7 +420,7 @@ final class Core: @unchecked Sendable {
                 _ = try? readStatus()
             }
         }
-        thread.name = "silodirect-wait"
+        thread.name = "prairiedirect-wait"
         thread.start()
     }
 
@@ -435,7 +435,7 @@ final class Core: @unchecked Sendable {
     /// The library's node key, nil when it holds none (a retired handle) or one of another size.
     private func currentKey() -> Data? {
         var buffer = [UInt8](repeating: 0, count: 32)
-        guard silodirect_node_key(handle, &buffer) == 32 else { return nil }
+        guard prairiedirect_node_key(handle, &buffer) == 32 else { return nil }
         return Data(buffer)
     }
 
@@ -458,7 +458,7 @@ final class Core: @unchecked Sendable {
         do {
             try (hooks.saveKey ?? keys.save)(key)
         } catch {
-            throw SiloDirectError(code: .internal)
+            throw PrairieDirectError(code: .internal)
         }
         lock.lock()
         savedKey = key
@@ -471,19 +471,19 @@ final class Core: @unchecked Sendable {
     @discardableResult
     static func take(_ p: UnsafeMutablePointer<CChar>?) -> String? {
         guard let p else { return nil }
-        defer { silodirect_free(p) }
+        defer { prairiedirect_free(p) }
         return String(cString: p)
     }
 
     static func check(_ err: UnsafeMutablePointer<CChar>?) throws {
-        if let text = take(err) { throw SiloDirectError.native(text) }
+        if let text = take(err) { throw PrairieDirectError.native(text) }
     }
 
     /// Runs a call that returns an error and writes a result string through its out-parameter.
     static func result(_ call: (inout UnsafeMutablePointer<CChar>?) -> UnsafeMutablePointer<CChar>?) throws -> String {
         var out: UnsafeMutablePointer<CChar>?
         try check(call(&out))
-        guard let text = take(out) else { throw SiloDirectError(code: .internal) }
+        guard let text = take(out) else { throw PrairieDirectError(code: .internal) }
         return text
     }
 }

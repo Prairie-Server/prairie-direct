@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds a throwaway Android app that depends on org.siloserver:direct-android the way an app does, with Gradle's dependency
+# Builds a throwaway Android app that depends on org.prairieserver:direct-android the way an app does, with Gradle's dependency
 # verification on for it, and checks that the APK carries the native library for each ABI.
 #
 # Usage: scripts/check-android-consumer.sh OUT_DIR maven REPO VERSION
 #        scripts/check-android-consumer.sh OUT_DIR release BASE VERSION
 #   OUT_DIR  receives the app's project and its build
 #   maven    REPO is a Maven repository, a folder (scripts/build-aar.sh writes one to its repo/) or a URL
-#   release  BASE is where a GitHub release serves its files: https://github.com/Silo-Server/silo-direct/releases/download
+#   release  BASE is where a GitHub release serves its files: https://github.com/prairie-server/prairie-direct/releases/download
 #            for a published release, or a folder laid out the same way (BASE/vVERSION/direct-android-VERSION.aar, .module and
 #            .pom) to check one before it is published. Gradle reads it as an Ivy repository with this pattern, and takes the
 #            dependencies from the Gradle module file, so no Maven repository needs to host the release
@@ -29,7 +29,7 @@ out=$(cd "$out" && pwd)
 
 artifact=direct-android-$version
 case $kind in
-maven) path=org/siloserver/direct-android/$version ;;
+maven) path=org/prairieserver/direct-android/$version ;;
 release) path=v$version ;;
 *)
 	echo "FAIL check-android-consumer: the kind is maven or release, not $kind" >&2
@@ -71,18 +71,18 @@ kotlin=$(sed -n 's/.*id("org.jetbrains.kotlin.android") version "\([^"]*\)".*/\1
 }
 
 app=$out/app
-mkdir -p "$app/app/src/main/kotlin/org/siloserver/consumer" "$app/gradle"
+mkdir -p "$app/app/src/main/kotlin/org/prairieserver/consumer" "$app/gradle"
 cp -R "$root/android/gradle/wrapper" "$app/gradle/wrapper"
 cp "$root/android/gradlew" "$app/gradlew"
 
 if [[ $kind == maven ]]; then
 	repository="maven {
-                    name = \"SiloDirect\"
+                    name = \"PrairieDirect\"
                     url = uri(\"$url\")
                 }"
 else
 	repository="ivy {
-                    name = \"SiloDirect\"
+                    name = \"PrairieDirect\"
                     url = uri(\"$url\")
                     patternLayout { artifact(\"v[revision]/[artifact]-[revision](-[classifier]).[ext]\") }
                     metadataSources { gradleMetadata() }
@@ -105,7 +105,7 @@ dependencyResolutionManagement {
             forRepository {
                 $repository
             }
-            filter { includeModule("org.siloserver", "direct-android") }
+            filter { includeModule("org.prairieserver", "direct-android") }
         }
         google()
         mavenCentral()
@@ -135,11 +135,11 @@ plugins {
 }
 
 android {
-    namespace = "org.siloserver.consumer"
+    namespace = "org.prairieserver.consumer"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
     defaultConfig {
-        applicationId = "org.siloserver.consumer"
+        applicationId = "org.prairieserver.consumer"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -154,7 +154,7 @@ android {
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
-    implementation("org.siloserver:direct-android:$version")
+    implementation("org.prairieserver:direct-android:$version")
 }
 EOF
 cat >"$app/app/src/main/AndroidManifest.xml" <<'EOF'
@@ -162,13 +162,13 @@ cat >"$app/app/src/main/AndroidManifest.xml" <<'EOF'
     <application />
 </manifest>
 EOF
-# Naming SiloDirectClient makes the app compile against the bundle's classes.
-cat >"$app/app/src/main/kotlin/org/siloserver/consumer/Consumer.kt" <<'EOF'
-package org.siloserver.consumer
+# Naming PrairieDirectClient makes the app compile against the bundle's classes.
+cat >"$app/app/src/main/kotlin/org/prairieserver/consumer/Consumer.kt" <<'EOF'
+package org.prairieserver.consumer
 
-import org.siloserver.direct.SiloDirectClient
+import org.prairieserver.direct.PrairieDirectClient
 
-val bundleClient = SiloDirectClient::class
+val bundleClient = PrairieDirectClient::class
 EOF
 cat >"$app/gradle/verification-metadata.xml" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -177,11 +177,11 @@ cat >"$app/gradle/verification-metadata.xml" <<EOF
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
-         <trust group="^(?!org[.]siloserver\$).*\$" regex="true"/>
+         <trust group="^(?!org[.]prairieserver\$).*\$" regex="true"/>
       </trusted-artifacts>
    </configuration>
    <components>
-      <component group="org.siloserver" name="direct-android" version="$version">
+      <component group="org.prairieserver" name="direct-android" version="$version">
          <artifact name="$artifact.aar">
             <sha256 value="$aar_sha" origin="check-android-consumer.sh"/>
          </artifact>
@@ -204,4 +204,4 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
 		exit 1
 	}
 done
-echo "ok check-android-consumer: an app resolves org.siloserver:direct-android:$version ($kind, $url), verifies it and packs libgojni.so for three ABIs"
+echo "ok check-android-consumer: an app resolves org.prairieserver:direct-android:$version ($kind, $url), verifies it and packs libgojni.so for three ABIs"

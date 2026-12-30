@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://siloserver.org/schemas/silo-direct/contract-v1.schema.json",
-  "title": "Silo Direct Contract V1 JSON Shapes",
-  "description": "The JSON that crosses the silodirect facade: Error, TransportAdvice, MediaAuthorization, PlanRoute, ProbeRoute, Reading, Comparison, Status and its actions, and the shim-only PlatformState. Readers ignore unknown fields.",
+  "$id": "https://prairieserver.org/schemas/prairie-direct/contract-v1.schema.json",
+  "title": "Prairie Direct Contract V1 JSON Shapes",
+  "description": "The JSON that crosses the prairiedirect facade: Error, TransportAdvice, MediaAuthorization, PlanRoute, ProbeRoute, Reading, Comparison, Status and its actions, and the shim-only PlatformState. Readers ignore unknown fields.",
   "$defs": {
     "Error": {
       "type": "object",

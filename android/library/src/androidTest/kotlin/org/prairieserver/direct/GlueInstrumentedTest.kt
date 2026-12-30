@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import android.content.Context
 import android.content.pm.PackageManager
@@ -36,7 +36,7 @@ import javax.crypto.SecretKey
 import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import silodirect.Silodirect
+import prairiedirect.Prairiedirect
 
 // These tests run the shunpike glue on a real device or emulator: the Android Keystore and the platform's network and
 // power services are what they check, so no fake could stand in for them.
@@ -345,7 +345,7 @@ class ClientConstructionInstrumentedTest {
 
     // status() still answers after close(), so it cannot tell. waitChange(0) reports the current generation of an open client at
     // once and fails with the code "closed" for a closed one.
-    private fun isOpen(go: silodirect.Client) = try {
+    private fun isOpen(go: prairiedirect.Client) = try {
         go.waitChange(0)
         true
     } catch (e: Exception) {
@@ -356,8 +356,8 @@ class ClientConstructionInstrumentedTest {
     // the constructor throws and nothing holds the client: it must be closed, or it keeps running for the life of the process.
     @Test
     fun aFirstKeySaveThatFailsClosesTheGoClient() {
-        var started: silodirect.Client? = null
-        val control = runBlocking { SiloDirectClient.create(context, "https://media.example.test", "test-device", "$name-control", false) { config -> Silodirect.new_(config).also { started = it } } }
+        var started: prairiedirect.Client? = null
+        val control = runBlocking { PrairieDirectClient.create(context, "https://media.example.test", "test-device", "$name-control", false) { config -> Prairiedirect.new_(config).also { started = it } } }
         try {
             assertTrue("the control: a constructed client is not open", isOpen(started!!))
         } finally {
@@ -369,9 +369,9 @@ class ClientConstructionInstrumentedTest {
         started = null
         assertTrue("the app's no-backup folder cannot be made read-only here", dir.setWritable(false))
         try {
-            runBlocking { SiloDirectClient.create(context, "https://media.example.test", "test-device", name, false) { config -> Silodirect.new_(config).also { started = it } } }
+            runBlocking { PrairieDirectClient.create(context, "https://media.example.test", "test-device", name, false) { config -> Prairiedirect.new_(config).also { started = it } } }
             fail("the constructor returned although the key could not be saved")
-        } catch (expected: SiloDirectException) {
+        } catch (expected: PrairieDirectException) {
             assertEquals(ErrorCode.INTERNAL, expected.code)
         } finally {
             dir.setWritable(true)
@@ -403,7 +403,7 @@ class ErrorMappingInstrumentedTest {
     // gomobile gives a Go error as an Exception whose message is the error's text.
     private fun native(text: String): Exception = Exception(text).asDirect()
 
-    private fun direct(text: String) = native(text) as SiloDirectException
+    private fun direct(text: String) = native(text) as PrairieDirectException
 
     @Test
     fun aKnownCodeKeepsItsDetail() {
@@ -435,7 +435,7 @@ class ErrorMappingInstrumentedTest {
             assertNull(text, e.detail)
             assertNull("$text kept a cause", e.cause)
         }
-        assertEquals(ErrorCode.INTERNAL, (Exception(null as String?).asDirect() as SiloDirectException).code)
+        assertEquals(ErrorCode.INTERNAL, (Exception(null as String?).asDirect() as PrairieDirectException).code)
     }
 
     // A JSONException's message can quote the text it failed on, which can be a URL. It is never kept as a detail or a cause.
@@ -449,7 +449,7 @@ class ErrorMappingInstrumentedTest {
             runCatching { parseProbeRoute(url) }.exceptionOrNull()!!,
         )
         for (failure in failures) {
-            val e = failure as SiloDirectException
+            val e = failure as PrairieDirectException
             assertEquals(ErrorCode.INTERNAL, e.code)
             assertNull(e.detail)
             assertNull(e.cause)
@@ -482,7 +482,7 @@ class ContractDecodingInstrumentedTest {
         val failure = runCatching {
             parseStatus("""{"generation":3,"engine":"active","path":"direct","advice":"sideways","advice_reason":"","facts":[],"low_power":false,"actions":[]}""")
         }.exceptionOrNull()
-        assertEquals(ErrorCode.INTERNAL, (failure as SiloDirectException).code)
+        assertEquals(ErrorCode.INTERNAL, (failure as PrairieDirectException).code)
     }
 
     @Test
@@ -519,7 +519,7 @@ class ContractDecodingInstrumentedTest {
                     """"actions":[{"id":"a","generation":1,"type":"replan","plan_id":"p","media_transport":"sideways","require_http11":false,"reason":"x"}]}""",
             )
         }.exceptionOrNull()
-        assertEquals(ErrorCode.INTERNAL, (failure as SiloDirectException).code)
+        assertEquals(ErrorCode.INTERNAL, (failure as PrairieDirectException).code)
     }
 
     @Test
@@ -530,7 +530,7 @@ class ContractDecodingInstrumentedTest {
         assertEquals(PlanRoute.Executor.APP, parsePlanRoute(route("app", "regular")).executor)
         for (bad in listOf(route("robot", "direct"), route("gateway", "sideways"), route("", "regular"))) {
             val failure = runCatching { parsePlanRoute(bad) }.exceptionOrNull()
-            assertEquals(bad, ErrorCode.INTERNAL, (failure as SiloDirectException).code)
+            assertEquals(bad, ErrorCode.INTERNAL, (failure as PrairieDirectException).code)
         }
     }
 

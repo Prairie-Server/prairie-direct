@@ -14,14 +14,14 @@ import UniformTypeIdentifiers
 /// The example's media is small, so the loader fetches each resource whole and answers the byte range asked for from it. A real
 /// app that plays large files forwards the range as a `Range` header instead.
 final class HeaderLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
-    private static let scheme = "silo-media"
+    private static let scheme = "prairie-media"
     private let headers: [String: String]
     // The scheme the asset's URL had: https for the server's own origin, which only a regular plan names (a gateway plan's media
     // needs no loader: the gateway sends the credentials). The URL the loader is asked for carries the custom scheme and gets this
     // one back. Set once, before the delegate is installed.
     private var realScheme = "http"
     private let session = URLSession(configuration: .ephemeral)
-    let queue = DispatchQueue(label: "org.siloserver.example.header-loader")
+    let queue = DispatchQueue(label: "org.prairieserver.example.header-loader")
 
     init(headers: [String: String]) { self.headers = headers }
 

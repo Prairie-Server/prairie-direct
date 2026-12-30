@@ -23,7 +23,7 @@ public struct MediaAuthorization: Sendable {
             let stream_headers: [String: String]?
         }
         guard let data = try? JSONEncoder().encode(Wire(bearer: bearer, stream_headers: streamHeaders)) else {
-            throw SiloDirectError(code: .invalidArgument)
+            throw PrairieDirectError(code: .invalidArgument)
         }
         return String(decoding: data, as: UTF8.self)
     }

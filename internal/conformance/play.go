@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Silo-Server/silo-direct/internal/redact"
+	"github.com/prairie-server/prairie-direct/internal/redact"
 )
 
 const (
@@ -32,7 +32,7 @@ const (
 // maxFetchFailures is how many media requests in a row may fail before the run fails. A var so a test can shorten it.
 var maxFetchFailures = 50
 
-// Facade is the part of the silodirect client the play mode uses. *silodirect.Client
+// Facade is the part of the prairiedirect client the play mode uses. *prairiedirect.Client
 // implements it; a test passes a fake.
 type Facade interface {
 	SetCapability(doc string) error
@@ -610,7 +610,7 @@ func (r *playRun) open(pctx context.Context, plan json.RawMessage, operation str
 		return err
 	}
 	if r.c.Request.ConnectionPath == "direct_only" && info.Transport == "regular" && !r.localRoute() {
-		// Rule 5: a direct_only device plays a regular plan only on a URL its local route covers. Silo leaves the refusal to the client.
+		// Rule 5: a direct_only device plays a regular plan only on a URL its local route covers. Prairie leaves the refusal to the client.
 		r.rec.action("stop_direct_only", "regular_plan")
 		return errors.New("the plan is regular and no local route covers it on a direct_only device: stop_direct_only")
 	}

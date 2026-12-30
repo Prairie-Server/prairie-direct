@@ -4,7 +4,7 @@
 # Usage: scripts/build-apple.sh SLICE OUT_DIR
 #   SLICE    tvos-arm64 | tvos-arm64-simulator | ios-arm64 | ios-arm64-simulator | macos-arm64 | macos-amd64
 #            | macos-arm64_x86_64 (both macOS archives, joined with lipo)
-#   OUT_DIR  receives OUT_DIR/SLICE/libsilodirect.a, libsilodirect.h and module.modulemap (the test program is built in a
+#   OUT_DIR  receives OUT_DIR/SLICE/libprairiedirect.a, libprairiedirect.h and module.modulemap (the test program is built in a
 #            temporary folder)
 #
 # Needs macOS with Xcode and Go. Floors: iOS 18, tvOS 26, macOS 26.
@@ -33,9 +33,9 @@ fail_unlike() {
 check_slice() {
 	local archive=$1 header=$2 platform=$3 arch=$4 sdk=$5 min=$6 got name names syms tmp n=0
 	shift 6
-	names=$(awk '/^extern / && match($0, /silodirect_[a-z_]+\(/) { print substr($0, RSTART, RLENGTH - 1) }' "$header")
+	names=$(awk '/^extern / && match($0, /prairiedirect_[a-z_]+\(/) { print substr($0, RSTART, RLENGTH - 1) }' "$header")
 	[[ -n $names ]] || {
-		echo "FAIL $header declares no silodirect function" >&2
+		echo "FAIL $header declares no prairiedirect function" >&2
 		exit 1
 	}
 	syms=$(nm -gU "$archive")
@@ -48,7 +48,7 @@ check_slice() {
 	done
 
 	tmp=$(mktemp -d)
-	printf '#include "libsilodirect.h"\nint main(void) { silodirect_free(0); return 0; }\n' >"$tmp/consumer.c"
+	printf '#include "libprairiedirect.h"\nint main(void) { prairiedirect_free(0); return 0; }\n' >"$tmp/consumer.c"
 	echo "-- link a C program against $archive (-arch $arch)"
 	APPLE_SDK=$sdk APPLE_MIN=$min "$root/scripts/clangwrap.sh" -arch "$arch" -I "$(dirname "$header")" "$tmp/consumer.c" -Wl,-force_load,"$archive" -o "$tmp/consumer" "$@" || {
 		echo "FAIL $archive: the SDK link failed (the compiler or linker error is above; an undefined symbol names what the archive needs from the SDK)" >&2
@@ -82,8 +82,8 @@ write_modulemap() {
 	local file=$1
 	shift
 	{
-		echo "module SiloDirectC {"
-		echo '    header "libsilodirect.h"'
+		echo "module PrairieDirectC {"
+		echo '    header "libprairiedirect.h"'
 		if (($# > 0)); then
 			printf '%s\n' "$@" | awk '
 				prev == "-framework" { print "    link framework \"" $0 "\""; prev = ""; next }
@@ -102,9 +102,9 @@ if [[ $slice == macos-arm64_x86_64 ]]; then
 	"$0" macos-amd64 "$out"
 	out=$(cd "$out" && pwd)
 	mkdir -p "$out/$slice"
-	lipo -create "$out/macos-arm64/libsilodirect.a" "$out/macos-amd64/libsilodirect.a" -output "$out/$slice/libsilodirect.a"
-	cp "$out/macos-arm64/libsilodirect.h" "$out/macos-arm64/module.modulemap" "$out/$slice/"
-	archs=$(lipo -archs "$out/$slice/libsilodirect.a" | tr ' ' '\n' | sort | tr '\n' ' ')
+	lipo -create "$out/macos-arm64/libprairiedirect.a" "$out/macos-amd64/libprairiedirect.a" -output "$out/$slice/libprairiedirect.a"
+	cp "$out/macos-arm64/libprairiedirect.h" "$out/macos-arm64/module.modulemap" "$out/$slice/"
+	archs=$(lipo -archs "$out/$slice/libprairiedirect.a" | tr ' ' '\n' | sort | tr '\n' ' ')
 	fail_unlike "$slice archs" "$archs" "arm64 x86_64 "
 	echo "ok $slice: $archs"
 	exit 0
@@ -151,7 +151,7 @@ sdk_build=$(xcrun --sdk "$sdk" --show-sdk-build-version)
 ZERO_AR_DATE=1 CGO_ENABLED=1 GOOS=$goos GOARCH=$goarch \
 	CC="env APPLE_SDK=$sdk APPLE_MIN=$min APPLE_CLANG=$clang_version APPLE_SDK_BUILD=$sdk_build $root/scripts/clangwrap.sh" \
 	CGO_CFLAGS="-O2 -g -ffile-prefix-map=$root=. -ffile-prefix-map=$developer=/Applications/Xcode.app/Contents/Developer" \
-	go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-archive -o "$out/$slice/libsilodirect.a" ./cabi
+	go build -trimpath -buildvcs=false -ldflags=-buildid= -buildmode=c-archive -o "$out/$slice/libprairiedirect.a" ./cabi
 
 flagtext=$(CGO_ENABLED=1 GOOS=$goos GOARCH=$goarch go_link_flags) || {
 	echo "FAIL $slice: could not read the link flags of the Go packages" >&2
@@ -163,4 +163,4 @@ if [[ -n $flagtext ]]; then
 fi
 echo "-- link flags the archive needs: ${flags[*]-none}"
 write_modulemap "$out/$slice/module.modulemap" ${flags[@]+"${flags[@]}"}
-check_slice "$out/$slice/libsilodirect.a" "$out/$slice/libsilodirect.h" "$platform" "$arch" "$sdk" "$min" ${flags[@]+"${flags[@]}"}
+check_slice "$out/$slice/libprairiedirect.a" "$out/$slice/libprairiedirect.h" "$platform" "$arch" "$sdk" "$min" ${flags[@]+"${flags[@]}"}

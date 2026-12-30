@@ -30,8 +30,8 @@ import (
 )
 
 // ticketHeader carries the signed ticket the app got from the enrollment route; the coordination service reads the device's
-// identity from it, as Silo's does.
-const ticketHeader = "Silo-Signaling-Ticket"
+// identity from it, as Prairie's does.
+const ticketHeader = "Prairie-Signaling-Ticket"
 
 type hostConfig struct {
 	enginePort uint16

@@ -4,7 +4,7 @@
 # Usage: scripts/run-apple-checks.sh OUT_DIR
 #   OUT_DIR  receives the build, KeyChecks.app and key-checks.txt
 #
-# Needs apple/SiloDirectC.xcframework (scripts/build-xcframework.sh), macOS with Xcode and Go. See apple/Sources/KeyChecks for why
+# Needs apple/PrairieDirectC.xcframework (scripts/build-xcframework.sh), macOS with Xcode and Go. See apple/Sources/KeyChecks for why
 # these run as an app and not as an XCTest bundle. Some checks run the client against the mock server with its lab
 # (examples/mockserver): the script starts it on this Mac, where the simulator reaches it as 127.0.0.1, installs its CA as a trusted
 # root in the simulator and passes its address and token to the app through Info.plist (LabBaseURL, LabToken, LabItem).
@@ -14,13 +14,13 @@ out=${1:?usage: run-apple-checks.sh OUT_DIR}
 root=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-bundle_id=org.siloserver.keychecks
+bundle_id=org.prairieserver.keychecks
 port=8443
 token=example-token
 item=example-item
 
-[[ -d $root/apple/SiloDirectC.xcframework ]] || {
-	echo "FAIL run-apple-checks: apple/SiloDirectC.xcframework does not exist: run scripts/build-xcframework.sh" >&2
+[[ -d $root/apple/PrairieDirectC.xcframework ]] || {
+	echo "FAIL run-apple-checks: apple/PrairieDirectC.xcframework does not exist: run scripts/build-xcframework.sh" >&2
 	exit 1
 }
 

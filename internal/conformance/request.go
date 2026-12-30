@@ -1,5 +1,5 @@
 // Package conformance is the app double that roadtest's cells run: it enrolls a
-// device, plays one item against a Silo server over the direct path or over
+// device, plays one item against a Prairie server over the direct path or over
 // HTTPS, and prints one JSON record of what happened. cmd/conformance is its
 // command line. Nothing it prints holds a header value, a ticket, a token or a
 // URL query.

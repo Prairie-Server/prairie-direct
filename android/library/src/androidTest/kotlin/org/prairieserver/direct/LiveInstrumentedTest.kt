@@ -1,4 +1,4 @@
-package org.siloserver.direct
+package org.prairieserver.direct
 
 import org.json.JSONObject
 import kotlinx.coroutines.runBlocking
@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import silodirect.Silodirect
+import prairiedirect.Prairiedirect
 import java.io.ByteArrayInputStream
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
@@ -18,7 +18,7 @@ import java.security.cert.CertificateFactory
 
 class LiveTrustInstrumentedTest {
     private val lab = MockLab()
-    private val clients = mutableListOf<SiloDirectClient>()
+    private val clients = mutableListOf<PrairieDirectClient>()
 
     @After
     fun close() {
@@ -95,7 +95,7 @@ class LiveTrustInstrumentedTest {
 
 class RebindInstrumentedTest {
     private val lab = MockLab()
-    private val clients = mutableListOf<SiloDirectClient>()
+    private val clients = mutableListOf<PrairieDirectClient>()
     private val log = GoLog()
 
     @After
@@ -134,12 +134,12 @@ class RebindInstrumentedTest {
             waitFor("the engine of $device to be active", 30) { client.status().takeIf { it.engine == EngineState.ACTIVE } }
         }
         val epoch = System.currentTimeMillis()
-        Silodirect.setPlatform(platform(epoch, "wlan0", "192.168.50.20/24"))
+        Prairiedirect.setPlatform(platform(epoch, "wlan0", "192.168.50.20/24"))
         Thread.sleep(4000) // the move from the emulator's own network to Wi-Fi may rebind once; the switch is counted from here
         val beforeA = rebinds(a)
         val beforeB = rebinds(b)
 
-        Silodirect.setPlatform(platform(epoch + 1, "rmnet_data0", "100.70.1.2/30"))
+        Prairiedirect.setPlatform(platform(epoch + 1, "rmnet_data0", "100.70.1.2/30"))
         waitFor("each engine to rebind onto rmnet_data0", 20) { true.takeIf { rebinds(a, "rmnet_data0") >= 1 && rebinds(b, "rmnet_data0") >= 1 } }
         Thread.sleep(4000) // a second rebind of either engine would show up here
         assertEquals("engine $a rebinds for one switch", beforeA + 1, rebinds(a))

@@ -13,17 +13,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Silo-Server/silo-direct/internal/redact"
+	"github.com/prairie-server/prairie-direct/internal/redact"
 )
 
-// Silo's routes the driver calls, as docs/direct-connections-api.md and
+// Prairie's routes the driver calls, as docs/direct-connections-api.md and
 // docs/playback-api.md name them.
 const (
 	capabilityPath   = "/api/v2/capabilities/direct-connections"
 	enrollmentPath   = "/api/v2/direct-connections/enrollment"
 	installationPath = "/api/v2/playback/capabilities"
 	startPath        = "/api/v2/playback/start"
-	deviceHeader     = "X-Silo-Device-Id"
+	deviceHeader     = "X-Prairie-Device-Id"
 	deviceID         = "conformance"
 	maxBody          = 1 << 20
 )
@@ -36,7 +36,7 @@ type Problem struct {
 
 func (p *Problem) Error() string { return fmt.Sprintf("HTTP %d %s", p.Status, p.Code) }
 
-// API calls Silo's native API with the request's headers. No error it returns
+// API calls Prairie's native API with the request's headers. No error it returns
 // holds a header value or a URL query.
 type API struct {
 	origin  string
@@ -88,7 +88,7 @@ func (a *API) Close() {
 
 func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
-// Headers returns a copy of the request headers, with the one device ID every request carries: Silo selects the device's Direct state
+// Headers returns a copy of the request headers, with the one device ID every request carries: Prairie selects the device's Direct state
 // by it, so a start without it plans regular.
 func (a *API) Headers() http.Header {
 	h := http.Header{}

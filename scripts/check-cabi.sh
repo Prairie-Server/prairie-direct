@@ -4,21 +4,21 @@
 #
 # Usage: scripts/check-cabi.sh OUT_DIR
 #        scripts/check-cabi.sh --parity HEADER ARCHIVE
-#   OUT_DIR  receives libsilodirect.a, libsilodirect.h and the test program
+#   OUT_DIR  receives libprairiedirect.a, libprairiedirect.h and the test program
 #   --parity checks only the header against the archive and exits 1 on any difference; run it on a header with an invented
 #            function to see the check refuse a bad input.
 #
 # Needs Go with cgo, gcc and nm (GitHub's Ubuntu runners have them; the go job in .github/workflows/ci.yml runs this script).
 set -euo pipefail
 
-# parity HEADER ARCHIVE: every silodirect_ function the header declares is defined in the archive, and the archive defines no
-# other silodirect_ function (an export that the header does not show would be an ABI nobody can call).
+# parity HEADER ARCHIVE: every prairiedirect_ function the header declares is defined in the archive, and the archive defines no
+# other prairiedirect_ function (an export that the header does not show would be an ABI nobody can call).
 parity() {
 	local header=$1 archive=$2 declared defined
-	declared=$(awk '/^extern / && match($0, /silodirect_[a-z_]+\(/) { print substr($0, RSTART, RLENGTH - 1) }' "$header" | sort -u)
-	defined=$(nm -g --defined-only "$archive" 2>/dev/null | awk '$2 == "T" && $3 ~ /^silodirect_/ { print $3 }' | sort -u)
+	declared=$(awk '/^extern / && match($0, /prairiedirect_[a-z_]+\(/) { print substr($0, RSTART, RLENGTH - 1) }' "$header" | sort -u)
+	defined=$(nm -g --defined-only "$archive" 2>/dev/null | awk '$2 == "T" && $3 ~ /^prairiedirect_/ { print $3 }' | sort -u)
 	[[ -n $declared ]] || {
-		echo "FAIL $header declares no silodirect function" >&2
+		echo "FAIL $header declares no prairiedirect function" >&2
 		return 1
 	}
 	if [[ $declared != "$defined" ]]; then
@@ -40,7 +40,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
 cd "$root"
-CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath -buildmode=c-archive -o "$out/libsilodirect.a" ./cabi
-parity "$out/libsilodirect.h" "$out/libsilodirect.a"
-gcc -Wall -Werror -std=c11 -I "$out" "$root/cabi/test/header_test.c" "$out/libsilodirect.a" -pthread -o "$out/header_test"
+CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath -buildmode=c-archive -o "$out/libprairiedirect.a" ./cabi
+parity "$out/libprairiedirect.h" "$out/libprairiedirect.a"
+gcc -Wall -Werror -std=c11 -I "$out" "$root/cabi/test/header_test.c" "$out/libprairiedirect.a" -pthread -o "$out/header_test"
 "$out/header_test"

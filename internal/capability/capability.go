@@ -1,6 +1,6 @@
-// Package capability reads Silo's direct-connections capability document into the
+// Package capability reads Prairie's direct-connections capability document into the
 // device core's Host. It is the one place that knows the document's shape and rule 1
-// of Silo's client contract (docs/direct-connections-api.md, "Client Contract").
+// of Prairie's client contract (docs/direct-connections-api.md, "Client Contract").
 package capability
 
 import (

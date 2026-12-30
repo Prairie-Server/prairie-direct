@@ -93,7 +93,7 @@ func TestClientSubtitlesClaimMKVAndTextSubtitlesAndNothingElseDoes(t *testing.T)
 		t.Cleanup(api.Close)
 		f := &fakeFacade{executor: "app", pending: true}
 		cfg := Config{Request: req, Script: []Op{{Op: "play", AtS: 0}, {Op: "stop", AtS: 0.3}}, StateDir: t.TempDir(), API: api,
-			TicketHeader: "Silo-Signaling-Ticket", NodeKeyString: NodeKeyString}
+			TicketHeader: "Prairie-Signaling-Ticket", NodeKeyString: NodeKeyString}
 		cfg.NewFacade = func([]byte, Request) (Facade, error) { return f, nil }
 		RunPlay(context.Background(), cfg)
 		_, _, starts := m.seen()

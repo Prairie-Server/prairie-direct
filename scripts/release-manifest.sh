@@ -5,7 +5,7 @@
 # Usage: scripts/release-manifest.sh OUT_FILE URL CHECKSUM
 #        scripts/release-manifest.sh OUT_FILE --zip PATH
 #   OUT_FILE  the manifest to write (Package.swift at the root of the release commit)
-#   URL       where the release serves SiloDirectC.xcframework.zip; CHECKSUM is its SwiftPM checksum (its SHA-256)
+#   URL       where the release serves PrairieDirectC.xcframework.zip; CHECKSUM is its SwiftPM checksum (its SHA-256)
 #   --zip     names a zip in the repository by its path from the root instead, for a check before the release is published:
 #             SwiftPM takes a local zip as a binary target, so a throwaway repository can stand in for the tag
 #
@@ -19,7 +19,7 @@ manifest=$root/apple/Package.swift
 
 if [[ ${2:-} == --zip ]]; then
 	zip=${3:?usage: release-manifest.sh OUT_FILE --zip PATH}
-	binary="let siloDirectC = Target.binaryTarget(name: \"SiloDirectC\", path: \"$zip\") // release: binary target"
+	binary="let prairieDirectC = Target.binaryTarget(name: \"PrairieDirectC\", path: \"$zip\") // release: binary target"
 else
 	url=${2:?usage: release-manifest.sh OUT_FILE URL CHECKSUM}
 	checksum=${3:?usage: release-manifest.sh OUT_FILE URL CHECKSUM}
@@ -31,7 +31,7 @@ else
 		echo "FAIL release-manifest: the checksum is not a SHA-256 in hex: $checksum" >&2
 		exit 1
 	}
-	binary="let siloDirectC = Target.binaryTarget(name: \"SiloDirectC\", url: \"$url\", checksum: \"$checksum\") // release: binary target"
+	binary="let prairieDirectC = Target.binaryTarget(name: \"PrairieDirectC\", url: \"$url\", checksum: \"$checksum\") // release: binary target"
 fi
 [[ $binary != *\\* ]] || {
 	echo "FAIL release-manifest: a backslash would end up in a Swift string literal: $binary" >&2

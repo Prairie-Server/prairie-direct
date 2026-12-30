@@ -69,32 +69,61 @@ xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl keychain "$udid" add-root-cert "$out/mock/ca.pem"
 
-echo "-- install and launch"
-xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
-xcrun simctl install "$udid" "$app"
-xcrun simctl launch "$udid" "$bundle_id"
-container=$(xcrun simctl get_app_container "$udid" "$bundle_id" data)
-result=$container/Documents/example-result.json
-for _ in $(seq 1 240); do
-	[[ -f $result ]] && break
-	sleep 1
-done
-[[ -f $result ]] || {
-	echo "FAIL the example wrote no result in 240 s; the mock's log:" >&2
-	cat "$out/mock/log.txt" >&2
-	exit 1
+# One run of a freshly installed app: its result, and its own part of the mock's log, so no check passes on an earlier run's
+# requests.
+run_example() {
+	local container result log_start
+	echo "-- install and launch"
+	log_start=$(($(wc -l <"$out/mock/log.txt") + 1))
+	xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
+	xcrun simctl install "$udid" "$app"
+	xcrun simctl launch "$udid" "$bundle_id"
+	container=$(xcrun simctl get_app_container "$udid" "$bundle_id" data)
+	result=$container/Documents/example-result.json
+	for _ in $(seq 1 240); do
+		[[ -f $result ]] && break
+		sleep 1
+	done
+	[[ -f $result ]] || {
+		echo "FAIL the example wrote no result in 240 s; the mock's log:" >&2
+		cat "$out/mock/log.txt" >&2
+		exit 1
+	}
+	cp "$result" "$out/result.json"
+	cat "$out/result.json"
+	echo
+	tail -n "+$log_start" "$out/mock/log.txt" >"$out/mock/run-log.txt"
 }
-cp "$result" "$out/result.json"
-cat "$out/result.json"
-echo
+
+# Whether the run lost its direct path and recovered: it replanned, and still played both plans.
+recovered() {
+	python3 - "$out/result.json" <<'PY'
+import json, sys
+
+result = json.load(open(sys.argv[1]))
+played = min(result.get("played_seconds", 0), result.get("hls_played_seconds", 0))
+sys.exit(0 if result.get("replanned") is True and result.get("error") == "" and played >= 1 else 1)
+PY
+}
+
+# A busy Mac can stall the direct path for a second. The client then rightly ends the direct plan and asks for a replan, and the
+# example plays the regular plan: correct, but no evidence of direct playback. Only such a run is repeated, at most twice, and
+# the last run has to pass every check below by itself. Any other failure is final.
+run_example
+for rerun in 1 2; do
+	recovered || break
+	echo "-- the direct path stalled and the example recovered by a replan; rerun $rerun of 2"
+	run_example
+done
 
 echo "-- check the result"
 check_rc=0
-python3 - "$out/result.json" "$out/mock/log.txt" <<'PY' || check_rc=$?
+python3 - "$out/result.json" "$out/mock/run-log.txt" "$out/mock/log.txt" <<'PY' || check_rc=$?
 import json, sys
 
 result = json.load(open(sys.argv[1]))
 log = open(sys.argv[2]).read()
+whole_log = open(sys.argv[3]).read()
 want = {
     "error": "",
     "transport": "direct",
@@ -119,7 +148,7 @@ if result.get("hls_played_seconds", 0) < 1:
 # attaches no header to a loopback URL (no AVURLAssetHTTPHeaderFieldsKey, no resource loader), so the gateway added it: every
 # media request that reached the host engine carried the bearer from the MediaAuthorization the example gave openPlan, the HLS
 # segments too, which AVFoundation fetches itself.
-unauthenticated = [line for line in log.splitlines() if "via=direct" in line and "auth=false" in line]
+unauthenticated = [line for line in whole_log.splitlines() if "via=direct" in line and "auth=false" in line]
 if unauthenticated:
     sys.exit("FAIL media requests reached the host engine without the bearer:\n" + "\n".join(unauthenticated))
 if "via=direct kind=hls" not in log:

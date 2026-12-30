@@ -33,6 +33,8 @@ struct ExampleResult: Codable {
     /// The protocol URLSession negotiated against the server's regular origin, which advertises `Alt-Svc: h3`.
     var regularOriginProtocol = ""
     var actionsSeen: [String] = []
+    /// Whether a plan's direct path died and the example played the plan a `replan` action asked for instead.
+    var replanned = false
     var error = ""
 }
 
@@ -103,7 +105,7 @@ final class Integration {
         // 6. Start playback with that transport and open the plan the server answers with.
         let start = try await post("/api/v2/playback/start", ["item_id": config.itemID, "media_transport": transport.rawValue])
         let plan = try planObject(from: start)
-        let route = try await client.openPlan(plan, authorization: MediaAuthorization(bearer: config.token))
+        var route = try await client.openPlan(plan, authorization: MediaAuthorization(bearer: config.token))
         result.executor = route.executor.rawValue
         let stream = try streamInfo(in: route.plan)
         result.streamIsLoopback = stream.url.host == "127.0.0.1"
@@ -112,10 +114,20 @@ final class Integration {
         // 7. Play. A `gateway` plan's URLs are loopback URLs and carry no credential, and the player attaches none: the gateway
         //    sends the media authorization given to `openPlan` on every media request of the route. A regular plan (executor
         //    `app`) is the app's own request, so the app signs it as it signs the rest of its API calls.
-        let player = try play(stream.url, executor: route.executor)
+        var player = try play(stream.url, executor: route.executor)
         self.player = player
         result.externalPlaybackAllowed = player.allowsExternalPlayback
-        result.playedSeconds = try await waitUntilPlaying(player)
+        do {
+            result.playedSeconds = try await waitUntilPlaying(player)
+        } catch let failure as PlaybackFailed {
+            // The path can die under a plan at any time: the player sees a failed request, and the client says what to do.
+            player.pause()
+            (route, player) = try await replan(client, route, sessionID: try sessionID(from: start), after: failure)
+            self.player = player
+            result.executor = route.executor.rawValue
+            result.externalPlaybackAllowed = player.allowsExternalPlayback
+            result.playedSeconds = try await waitUntilPlaying(player)
+        }
 
         // 8. The app's own stack talks to the server's regular origin. Record the protocol it negotiated: URLSession does
         //    not use HTTP/3 against an origin that advertises it, so on Apple the regular tier is HTTP/2 or HTTP/1.1.
@@ -140,17 +152,56 @@ final class Integration {
         let transport = advice.mediaTransport
         let start = try await post("/api/v2/playback/start", ["item_id": config.itemID + "-hls", "media_transport": transport.rawValue])
         let plan = try planObject(from: start)
-        let route = try await client.openPlan(plan, authorization: MediaAuthorization(bearer: config.token))
+        var route = try await client.openPlan(plan, authorization: MediaAuthorization(bearer: config.token))
         result.hlsExecutor = route.executor.rawValue
         let stream = try streamInfo(in: route.plan)
         guard stream.protocol == "hls" else { throw ServerProblem(code: "not_an_hls_plan") }
-        let hls = try play(stream.url, executor: route.executor)
-        result.hlsPlayedSeconds = try await waitUntilPlaying(hls)
+        var hls = try play(stream.url, executor: route.executor)
+        do {
+            result.hlsPlayedSeconds = try await waitUntilPlaying(hls)
+        } catch let failure as PlaybackFailed {
+            hls.pause()
+            (route, hls) = try await replan(client, route, sessionID: try sessionID(from: start), after: failure)
+            result.hlsExecutor = route.executor.rawValue
+            result.hlsPlayedSeconds = try await waitUntilPlaying(hls)
+        }
         hls.pause()
         await client.closePlan(route)
     }
 
     // MARK: Actions
+
+    /// Answers the `replan` action for a plan whose playback failed: asks the server for the plan's successor on the transport the
+    /// action names, opens it and plays it. Opening the successor closes the failed plan and satisfies the action. A failure that
+    /// raised no such action is the player's own, and is thrown on.
+    private func replan(
+        _ client: PrairieDirectClient, _ failed: PlanRoute, sessionID: String, after failure: PlaybackFailed
+    ) async throws -> (PlanRoute, AVPlayer) {
+        guard let action = try await replanAction(client, for: failed) else { throw failure }
+        result.actionsSeen.append("\(Action.replan(action))")
+        // A real app sends its server's whole replan body. `failure` is the app's own classification of what its player saw; the
+        // action's `reason` is for the app's log and never goes to the server.
+        let answer = try await post("/api/v2/playback/\(sessionID)/replan", [
+            "operation": "failure_recovery",
+            "failed_plan_id": failed.planID,
+            "media_transport": action.mediaTransport.rawValue,
+            "failure": ["classification": "network"],
+        ])
+        let route = try await client.openPlan(try planObject(from: answer), authorization: MediaAuthorization(bearer: config.token))
+        // `requireHTTP11` asks for HTTP/1.1 where the app's stack can choose it. AVPlayer offers no such choice.
+        let player = try play(try streamInfo(in: route.plan).url, executor: route.executor)
+        result.replanned = true
+        return (route, player)
+    }
+
+    /// The client's `replan` action for the plan. The player can report the failed request a moment before the status does.
+    private func replanAction(_ client: PrairieDirectClient, for route: PlanRoute) async throws -> Replan? {
+        for _ in 0..<10 {
+            for case .replan(let action) in try await client.status().actions where action.planID == route.planID { return action }
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
+        return nil
+    }
 
     private func actOnActions(_ client: PrairieDirectClient) async throws {
         for _ in 0..<20 {
@@ -169,8 +220,8 @@ final class Integration {
             case .refreshCapability:
                 try await client.setCapability(String(decoding: try await get("/api/v2/capabilities/direct-connections"), as: UTF8.self))
             case .replan, .stopDirectOnly, .regularSample, .reopenPlans, .unknown:
-                // A real app replans, stops, samples or reopens here. The example plays one short stream and has no
-                // network change to react to, so it records the action and leaves it.
+                // A real app replans, stops, samples or reopens here. The example answers a `replan` where its playback
+                // fails (see `replan`). It plays short streams and has no network change to react to, so it records the rest.
                 result.actionsSeen.append("\(action)")
                 return
             }
@@ -235,6 +286,13 @@ final class Integration {
             throw ServerProblem(code: "no_playback_plan")
         }
         return try JSONSerialization.data(withJSONObject: plan)
+    }
+
+    private func sessionID(from start: Data) throws -> String {
+        guard let object = try JSONSerialization.jsonObject(with: start) as? [String: Any], let id = object["session_id"] as? String else {
+            throw ServerProblem(code: "no_session_id")
+        }
+        return id
     }
 
     private func streamInfo(in plan: Data) throws -> (url: URL, protocol: String) {

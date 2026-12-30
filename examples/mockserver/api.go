@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/darthShadow/shunpike/coordination/protocol"
@@ -40,6 +41,8 @@ type api struct {
 	pin   string
 	port  int
 	lab   *lab // nil outside -lab
+
+	sessions sync.Map // session ID to the ID of the item it plays, for replan
 }
 
 func (a *api) routes() http.Handler {
@@ -50,6 +53,7 @@ func (a *api) routes() http.Handler {
 	mux.HandleFunc("GET /api/v2/capabilities/direct-connections", a.auth(a.capability))
 	mux.HandleFunc("POST /api/v2/direct-connections/enrollment", a.auth(a.enrollment))
 	mux.HandleFunc("POST /api/v2/playback/start", a.auth(a.start))
+	mux.HandleFunc("POST /api/v2/playback/{session}/replan", a.auth(a.replan))
 	// A plan's stream URL is relative to the API root (/stream/<session>); the wrapper's gateway asks for the same media under
 	// /api/v2, and an app on the regular path asks for it wherever it resolves the plan URL, so both spellings answer.
 	mux.HandleFunc("GET /api/v2/stream/{session}", a.auth(a.stream))
@@ -144,6 +148,37 @@ func (a *api) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := newSession()
+	a.sessions.Store(id, body.ItemID)
+	a.writePlan(w, id, "plan:"+id, body.ItemID, body.MediaTransport)
+}
+
+// replan answers a failure recovery with the session's next plan: the same item, on the media transport the app asked for, under
+// a plan ID of its own.
+func (a *api) replan(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("session")
+	item, ok := a.sessions.Load(id)
+	if !ok {
+		problem(w, http.StatusNotFound, "session_not_found")
+		return
+	}
+	var body struct {
+		Operation      string `json:"operation"`
+		FailedPlanID   string `json:"failed_plan_id"`
+		MediaTransport string `json:"media_transport"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&body); err != nil || body.Operation != "failure_recovery" || body.FailedPlanID == "" {
+		problem(w, http.StatusBadRequest, "invalid_replan")
+		return
+	}
+	if body.MediaTransport != "direct" && body.MediaTransport != "regular" {
+		problem(w, http.StatusBadRequest, "invalid_media_transport")
+		return
+	}
+	a.writePlan(w, id, "plan:"+newSession(), item.(string), body.MediaTransport)
+}
+
+// writePlan writes the V3 answer that start and replan share.
+func (a *api) writePlan(w http.ResponseWriter, id, planID, item, transport string) {
 	delivery := "original_http"
 	stream := map[string]any{
 		"url":            "/stream/" + id,
@@ -153,7 +188,7 @@ func (a *api) start(w http.ResponseWriter, r *http.Request) {
 		"headers":        map[string]any{},
 		"header_refresh": "none",
 	}
-	if body.ItemID == a.item+"-hls" {
+	if item == a.item+"-hls" {
 		delivery = "server_transcode_hls"
 		stream = map[string]any{
 			"url":            "/playback/transcode/" + id + "/master.m3u8",
@@ -170,9 +205,9 @@ func (a *api) start(w http.ResponseWriter, r *http.Request) {
 		"session_id":       id,
 		"playback_plan": map[string]any{
 			"protocol_version": 3,
-			"plan_id":          "plan:" + id,
+			"plan_id":          planID,
 			"session_id":       id,
-			"media_transport":  body.MediaTransport,
+			"media_transport":  transport,
 			"expires_at":       time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 			"delivery":         delivery,
 			"stream":           stream,

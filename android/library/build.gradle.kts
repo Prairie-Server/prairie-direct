@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
     `maven-publish`
 }
 
@@ -51,7 +50,7 @@ android {
     }
 
     sourceSets.getByName("main") {
-        shunpikeGlue.orNull?.let { java.srcDir(file(it)) }
+        shunpikeGlue.orNull?.let { kotlin.directories.add(file(it).path) }
         jniLibs.srcDir(gomobileDir.get().dir("jni").asFile)
     }
 

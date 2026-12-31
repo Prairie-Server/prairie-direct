@@ -167,9 +167,12 @@ class ClientLifecycleInstrumentedTest {
             val ready = CountDownLatch(1)
             val staged = AtomicReference<String>()
             val workerEnded = CountDownLatch(1)
-            client.onCallEnded = { workerEnded.countDown() }
+            // The worker of the first open may still be ending here, so only the worker that staged the second plan counts.
+            val worker = AtomicReference<Thread>()
+            client.onCallEnded = { if (Thread.currentThread() === worker.get()) workerEnded.countDown() }
             // The coroutine is cancelled on the thread that staged the plan, after the plan exists and before the caller has it.
             client.onStaged = { text ->
+                worker.set(Thread.currentThread())
                 staged.set(JSONObject(text).getString("handle"))
                 ready.await()
                 attempt.get().cancel()

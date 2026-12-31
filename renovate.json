@@ -1,6 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "github>prairie-server/prairie-server//renovate-presets/default"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy"
   ]
 }

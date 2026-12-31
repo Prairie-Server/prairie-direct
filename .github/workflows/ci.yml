@@ -116,7 +116,7 @@ jobs:
   # shunpike's: a dependency's replace lines do not reach its consumers, so go.mod copies them, and the copy has drifted before.
   # Last, THIRD_PARTY_NOTICES.txt must list the modules the binaries link now, so a go.mod change brings its notices with it.
   go:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       GOTOOLCHAIN: local
@@ -166,7 +166,7 @@ jobs:
   # and the development tools (cmd/conformance, examples/mockserver) are left out. A job of its own, so a newly published
   # advisory shows as this check going red, apart from the checks of the change itself.
   vulncheck:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       GOTOOLCHAIN: local
@@ -191,7 +191,7 @@ jobs:
   # an app also resolves the AAR, with Gradle's dependency verification, from a Maven folder and from a release's layout.
   android:
     name: android (API ${{ matrix.api }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false

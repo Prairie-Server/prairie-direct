@@ -64,7 +64,7 @@ echo "$artifact.module $module_sha"
 
 # The Android plugin and Kotlin versions of the library's own build.
 agp=$(sed -n 's/.*id("com.android.library") version "\([^"]*\)".*/\1/p' "$root/android/build.gradle.kts")
-kotlin=$(sed -n 's/.*id("org.jetbrains.kotlin.android") version "\([^"]*\)".*/\1/p' "$root/android/build.gradle.kts")
+kotlin=$(sed -n 's/.*classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:\([^"]*\)").*/\1/p' "$root/android/build.gradle.kts")
 [[ -n $agp && -n $kotlin ]] || {
 	echo "FAIL check-android-consumer: could not read the plugin versions from android/build.gradle.kts" >&2
 	exit 1
@@ -116,9 +116,16 @@ rootProject.name = "consumer"
 include(":app")
 EOF
 cat >"$app/build.gradle.kts" <<EOF
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin") }
+}
+
 plugins {
     id("com.android.application") version "$agp" apply false
-    id("org.jetbrains.kotlin.android") version "$kotlin" apply false
 }
 EOF
 cat >"$app/gradle.properties" <<'EOF'
@@ -131,7 +138,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {

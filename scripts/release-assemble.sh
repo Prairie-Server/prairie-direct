@@ -130,7 +130,7 @@ minsdk=$(sed -n 's/^ *minSdk = \([0-9][0-9]*\)$/\1/p' android/library/build.grad
 compilesdk=$(sed -n 's/^ *compileSdk = \([0-9][0-9]*\)$/\1/p' android/library/build.gradle.kts)
 ndk=$(sed -n 's/^prairiedirect\.ndkVersion=//p' android/gradle.properties)
 agp=$(sed -n 's/.*id("com.android.library") version "\([^"]*\)".*/\1/p' android/build.gradle.kts)
-kotlin=$(sed -n 's/.*id("org.jetbrains.kotlin.android") version "\([^"]*\)".*/\1/p' android/build.gradle.kts)
+kotlin=$(sed -n 's/.*classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:\([^"]*\)").*/\1/p' android/build.gradle.kts)
 gomod=go$(sed -n 's/^go //p' go.mod)
 gomobile=$(go list -m -f '{{.Version}}' golang.org/x/mobile)
 shunpike=$(go list -m -f '{{.Version}}' github.com/darthShadow/shunpike)

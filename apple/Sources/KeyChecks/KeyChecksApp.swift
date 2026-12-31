@@ -125,6 +125,11 @@ private func sampleAction(in status: Status) -> RegularSample? {
     return nil
 }
 
+/// Whether the client gave up the direct play of a plan because its path was lost.
+private func lostPath(in status: Status) -> Bool {
+    status.actions.contains { if case .replan(let replan) = $0 { return replan.reason == .pathLost || replan.reason == .noPath } else { return false } }
+}
+
 private func reopenAction(in status: Status) -> ReopenPlans? {
     for action in status.actions { if case .reopenPlans(let reopen) = action { return reopen } }
     return nil
@@ -142,7 +147,7 @@ private func awaitStatus(_ client: PrairieDirectClient, _ what: String, seconds:
     while true {
         let status = try await client.status()
         if matches(status) { return status }
-        if Date() > deadline { throw Failure(description: "gave up waiting for \(what); the last status had the path \(status.path.rawValue) and \(status.actions.count) actions") }
+        if Date() > deadline { throw Failure(description: "gave up waiting for \(what); the last status had the path \(status.path.rawValue) and the actions \(status.actions)") }
         try await Task.sleep(nanoseconds: 100_000_000)
     }
 }
@@ -304,6 +309,42 @@ private final class Checks {
             returnToApp()
             try? await lab.setMode(coord: "good", signal: "good")
             try? await lab.setMediaKbps(0)
+        }
+    }
+
+    /// Plays below the plan's bitrate until the client asks for a regular sample, and checks what reporting it failed does. Returns
+    /// false when the path was lost before the client asked.
+    private func slowPlayIsSampled(_ lab: Lab) async throws -> Bool {
+        let device = lab.newDevice("sample")
+        let client = try await lab.enrolledClient(device: device, storageKey: name(), path: .automatic, handle: Latest<UInt>())
+        var reading: Task<Void, Never>?
+        do {
+            _ = try await awaitStatus(client, "a direct path") { $0.path == .direct }
+            // The plan asks for 200 kbps; the mock serves 64.
+            try await lab.setMediaKbps(64)
+            let route = try await openWhenRunnable(client, try await lab.directPlan(device: device), lab.authorization)
+            guard let stream = (try JSONSerialization.jsonObject(with: route.plan) as? [String: Any])?["stream"] as? [String: Any],
+                  let text = stream["url"] as? String, let url = URL(string: text)
+            else { throw Failure(description: "the route's plan has no stream URL") }
+            // The player: it reads the loopback URL, and the gateway meters the read.
+            reading = Task {
+                guard let (bytes, _) = try? await URLSession.shared.bytes(from: url) else { return }
+                do { for try await _ in bytes {} } catch {}
+            }
+            let status = try await awaitStatus(client, "a regular sample action", seconds: 60) { sampleAction(in: $0) != nil || lostPath(in: $0) }
+            if let sample = sampleAction(in: status) {
+                try await client.sampleFailed(sampleID: sample.sampleID)
+                let after = try await client.status()
+                try expect(sampleAction(in: after) == nil, "the sample action is still listed after it was reported failed: \(after.actions)")
+                try await expectCode(.stale) { try await client.sampleFailed(sampleID: sample.sampleID) }
+            }
+            reading?.cancel()
+            await client.close()
+            return sampleAction(in: status) != nil
+        } catch {
+            reading?.cancel()
+            await client.close()
+            throw error
         }
     }
 
@@ -1022,36 +1063,13 @@ private final class Checks {
             await client.close()
         }
         await labCheck("a slow direct play raises a regular sample, and reporting it failed clears the action and is stale the second time") { lab in
-            let handle = Latest<UInt>()
-            let device = lab.newDevice("sample")
-            let client = try await lab.enrolledClient(device: device, storageKey: name(), path: .automatic, handle: handle)
-            var reading: Task<Void, Never>?
-            do {
-                _ = try await awaitStatus(client, "a direct path") { $0.path == .direct }
-                // The plan asks for 200 kbps; the mock serves 64.
-                try await lab.setMediaKbps(64)
-                let route = try await openWhenRunnable(client, try await lab.directPlan(device: device), lab.authorization)
-                guard let stream = (try JSONSerialization.jsonObject(with: route.plan) as? [String: Any])?["stream"] as? [String: Any],
-                      let text = stream["url"] as? String, let url = URL(string: text)
-                else { throw Failure(description: "the route's plan has no stream URL") }
-                // The player: it reads the loopback URL, and the gateway meters the read.
-                reading = Task {
-                    guard let (bytes, _) = try? await URLSession.shared.bytes(from: url) else { return }
-                    do { for try await _ in bytes {} } catch {}
-                }
-                let status = try await awaitStatus(client, "a regular sample action", seconds: 60) { sampleAction(in: $0) != nil }
-                guard let sample = sampleAction(in: status) else { throw Failure(description: "no sample action") }
-                try await client.sampleFailed(sampleID: sample.sampleID)
-                let after = try await client.status()
-                try expect(sampleAction(in: after) == nil, "the sample action is still listed after it was reported failed: \(after.actions)")
-                try await expectCode(.stale) { try await client.sampleFailed(sampleID: sample.sampleID) }
-            } catch {
-                reading?.cancel()
-                await client.close()
-                throw error
+            // A path that drops while the player reads ends the play before it can be sampled, and the client then keeps off the
+            // direct path for a while. That is the simulator's network and not what this checks, so it plays again as a new device.
+            for attempt in 1...3 {
+                if try await slowPlayIsSampled(lab) { return }
+                print("the path was lost during slow play \(attempt)")
             }
-            reading?.cancel()
-            await client.close()
+            throw Failure(description: "the path was lost during each of 3 slow plays")
         }
         await labCheck("the app leaving suspends the client with no background claim and leaves the one with a claim working") { lab in
             let claimHandle = Latest<UInt>()

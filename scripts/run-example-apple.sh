@@ -93,26 +93,33 @@ run_example() {
 	cat "$out/result.json"
 	echo
 	tail -n "+$log_start" "$out/mock/log.txt" >"$out/mock/run-log.txt"
+	# Printed for every run, so a run that lost its path can be compared with one that kept it.
+	echo "-- the direct path as the mock server saw it"
+	grep "mockserver: device" "$out/mock/run-log.txt" || echo "(no direct path)"
 }
 
-# Whether the run lost its direct path and recovered: it replanned, and still played both plans.
+# Whether the run lost its direct path and recovered: it still played both plans without an error, and either replanned a plan
+# whose playback failed or lost the path between the two plans. In the second case no playback fails: the client records the
+# lost path as a `path_lost` replan and keeps off the direct path for a minute, so the HLS plan starts on the regular transport.
 recovered() {
 	python3 - "$out/result.json" <<'PY'
 import json, sys
 
 result = json.load(open(sys.argv[1]))
 played = min(result.get("played_seconds", 0), result.get("hls_played_seconds", 0))
-sys.exit(0 if result.get("replanned") is True and result.get("error") == "" and played >= 1 else 1)
+lost_between = result.get("hls_executor") == "app" and any("path_lost" in action for action in result.get("actions_seen", []))
+lost = result.get("replanned") is True or lost_between
+sys.exit(0 if lost and result.get("error") == "" and played >= 1 else 1)
 PY
 }
 
 # A busy Mac can stall the direct path for a second. The client then rightly ends the direct plan and asks for a replan, and the
-# example plays the regular plan: correct, but no evidence of direct playback. Only such a run is repeated, at most twice, and
+# example plays a regular plan: correct, but no evidence of direct playback. Only such a run is repeated, at most twice, and
 # the last run has to pass every check below by itself. Any other failure is final.
 run_example
 for rerun in 1 2; do
 	recovered || break
-	echo "-- the direct path stalled and the example recovered by a replan; rerun $rerun of 2"
+	echo "-- the direct path was lost and the example recovered on the regular transport; rerun $rerun of 2"
 	run_example
 done
 
